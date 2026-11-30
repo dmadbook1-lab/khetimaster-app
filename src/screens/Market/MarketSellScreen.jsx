@@ -20,8 +20,10 @@ import {
   CircleCheck,
   FlaskConical,
   ImagePlus,
+  IndianRupee,
   Leaf,
   MapPin,
+  PawPrint,
   Plus,
   Save,
   Tag,
@@ -54,14 +56,30 @@ import { uploadNurseryImages } from '../../utils/nurseryCloudinary';
 import {
   CONDITION_LABELS,
   GRADE_LABELS,
+  breedLabel,
   buildListingPayload,
   formatDate,
   formatRupees,
   isDiscreteUnit,
+  unitLabel,
   validateListingForm,
 } from '../../utils/marketFormat';
 import {useTranslation} from 'react-i18next';
 import i18n from 'i18next';
+import KindCard from '../../components/market/KindCard';
+import FieldBanner from '../../components/common/FieldBanner';
+import { SectionHeading } from '../../components/labour/FormBits';
+import VoiceActionButton from '../../components/voice/VoiceActionButton';
+import VoiceFlowOverlay from '../../components/voice/VoiceFlowOverlay';
+import useLivestockSellVoiceFlow from '../../components/voice/flows/useLivestockSellVoiceFlow';
+import {
+  BREEDS,
+  LIVESTOCK_UNIT,
+  canBePregnant,
+  fixedGender,
+  genderOptions,
+  hasMilk,
+} from '../../utils/livestockData';
 
 const MAX_IMAGES = 6;
 
@@ -91,7 +109,46 @@ const DATE_LIMITS = {
 const toText = value =>
   value === undefined || value === null ? '' : String(value);
 
-const initialForm = (listing, user) => {
+const EMPTY_LIVESTOCK = {
+  breed: '',
+  gender: null,
+  ageYears: '',
+  ageExtraMonths: '',
+  weightKg: '',
+  milkYieldPerDay: '',
+  lactationNumber: '',
+  isPregnant: false,
+  pregnancyMonths: '',
+  isVaccinated: false,
+  healthNotes: '',
+  earTagNumber: '',
+};
+
+const livestockFromListing = listing => {
+  const hasAge =
+    listing.ageMonths !== null && listing.ageMonths !== undefined;
+
+  return {
+    breed: listing.breed || '',
+    gender: listing.gender || null,
+    ageYears: hasAge ? String(Math.floor(listing.ageMonths / 12)) : '',
+    ageExtraMonths: hasAge ? String(listing.ageMonths % 12) : '',
+    weightKg: toText(listing.weightKg),
+    milkYieldPerDay: toText(listing.milkYieldPerDay),
+    lactationNumber: toText(listing.lactationNumber),
+    isPregnant: Boolean(listing.isPregnant),
+    pregnancyMonths: toText(listing.pregnancyMonths),
+    isVaccinated: Boolean(listing.isVaccinated),
+    healthNotes: listing.healthNotes || '',
+    earTagNumber: listing.earTagNumber || '',
+  };
+};
+
+/*
+ * start: {kind, category} asked for by the voice assistant, AI Guru or
+ * the market screen
+ */
+const initialForm = (listing, user, start = {}) => {
   if (listing) {
     return {
       kind: listing.kind,
@@ -120,6 +177,7 @@ const initialForm = (listing, user) => {
       expiryDate: listing.expiryDate || null,
       deliveryAvailable: Boolean(listing.deliveryAvailable),
       deliveryNotes: listing.deliveryNotes || '',
+      ...livestockFromListing(listing),
       location: {
         state: listing.location?.state || '',
         district: listing.location?.district || '',
@@ -130,14 +188,16 @@ const initialForm = (listing, user) => {
     };
   }
 
+  const kind = KIND_META[start.kind] ? start.kind : 'PRODUCE';
+
   return {
-    kind: 'PRODUCE',
-    category: '',
+    kind,
+    category: start.category || '',
     title: '',
     description: '',
     images: [],
-    unit: 'quintal',
-    quantity: '',
+    unit: KIND_META[kind].defaultUnit,
+    quantity: kind === 'EQUIPMENT' || kind === 'LIVESTOCK' ? '1' : '',
     minOrderQuantity: '',
     pricePerUnit: '',
     isNegotiable: true,
@@ -157,6 +217,8 @@ const initialForm = (listing, user) => {
     expiryDate: null,
     deliveryAvailable: false,
     deliveryNotes: '',
+    ...EMPTY_LIVESTOCK,
+    gender: fixedGender(start.category),
     // state/district come from the phone's location, the rest from the
     // profile; the seller can change any of it
     location: {
@@ -170,9 +232,15 @@ const initialForm = (listing, user) => {
 };
 
 function Field({ label, children, hint }) {
+  const isChoice = React.isValidElement(children) && children.type === ChipRow;
+
   return (
     <View>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      {isChoice ? (
+        <FieldBanner label={label} accent={C.green} />
+      ) : (
+        <Text style={styles.fieldLabel}>{label}</Text>
+      )}
       {children}
       {!!hint && <Text style={styles.hint}>{hint}</Text>}
     </View>
@@ -181,7 +249,7 @@ function Field({ label, children, hint }) {
 
 function SwitchRow({ label, description, value, onValueChange }) {
   return (
-    <View style={styles.switchRow}>
+    <View style={[styles.switchRow, value && styles.switchRowOn]}>
       <View style={styles.flex}>
         <Text style={styles.switchLabel}>{label}</Text>
         {!!description && <Text style={styles.hint}>{description}</Text>}
@@ -218,17 +286,6 @@ function DateField({ value, placeholder, onPress, onClear }) {
   );
 }
 
-function SectionHeading({ icon, title, color = C.green }) {
-  return (
-    <View style={styles.sectionHeading}>
-      <View style={[styles.sectionIcon, { backgroundColor: `${color}1A` }]}>
-        {icon}
-      </View>
-      <Text style={styles.sectionTitle}>{title}</Text>
-    </View>
-  );
-}
-
 export default function MarketSellScreen({ navigation, route }) {
   const {t} = useTranslation();
   const dispatch = useDispatch();
@@ -241,7 +298,11 @@ export default function MarketSellScreen({ navigation, route }) {
   const { categories, units, equipmentConditions, produceGrades, metaLoading } =
     useMarketMeta();
 
-  const [form, setForm] = useState(() => initialForm(editingListing, user));
+  const [form, setForm] = useState(() =>
+    initialForm(editingListing, user, route?.params),
+  );
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const voiceFlow = useLivestockSellVoiceFlow(navigation);
   useLiveRegionPrefill(setForm, 'location');
   const [assets, setAssets] = useState([]);
   const [uploading, setUploading] = useState(false);
@@ -263,6 +324,8 @@ export default function MarketSellScreen({ navigation, route }) {
   );
 
   const isEquipment = form.kind === 'EQUIPMENT';
+  const isLivestock = form.kind === 'LIVESTOCK';
+  const gender = fixedGender(form.category) || form.gender;
 
   const categoryOptions = useMemo(
     () =>
@@ -276,10 +339,13 @@ export default function MarketSellScreen({ navigation, route }) {
 
   const unitOptions = useMemo(
     () =>
-      (units.length ? units : ['kg', 'quintal', 'ton', 'piece']).map(unit => ({
-        key: unit,
-        label: unit,
-      })),
+      (units.length ? units : ['kg', 'quintal', 'ton', 'piece'])
+        // "animal" is fixed for livestock and not offered for anything else
+        .filter(unit => unit !== LIVESTOCK_UNIT)
+        .map(unit => ({
+          key: unit,
+          label: unit,
+        })),
     [units],
   );
 
@@ -294,7 +360,24 @@ export default function MarketSellScreen({ navigation, route }) {
       category: '',
       unit: KIND_META[kind].defaultUnit,
       quantity:
-        kind === 'EQUIPMENT' && !previous.quantity ? '1' : previous.quantity,
+        (kind === 'EQUIPMENT' || kind === 'LIVESTOCK') && !previous.quantity
+          ? '1'
+          : previous.quantity,
+    }));
+  };
+
+  const handleCategoryChange = category => {
+    if (!isLivestock || category === form.category) {
+      setField('category', category);
+      return;
+    }
+
+    // breed and gender belong to the previous animal
+    setForm(previous => ({
+      ...previous,
+      category,
+      breed: '',
+      gender: fixedGender(category),
     }));
   };
 
@@ -340,7 +423,7 @@ export default function MarketSellScreen({ navigation, route }) {
     });
 
     if (validationError) {
-      feedback.error('Check your listing', validationError);
+      feedback.error(t('livestock.checkListing'), validationError);
       return;
     }
 
@@ -390,7 +473,7 @@ export default function MarketSellScreen({ navigation, route }) {
     } catch (error) {
       setUploading(false);
       feedback.error(
-        'Unable to save listing',
+        t('livestock.unableToSave'),
         typeof error === 'string'
           ? error
           : error?.message || t('common.please_try_again'),
@@ -436,73 +519,34 @@ export default function MarketSellScreen({ navigation, route }) {
 
           <View style={styles.body}>
             {/* WHAT ARE YOU SELLING */}
-            <Text style={styles.sectionTitle}>{t('marketSell.whatAreYouSelling')}</Text>
+            <SectionHeading
+              icon={<Tag />}
+              title={t('marketSell.whatAreYouSelling')}
+            />
             <View style={styles.kindRow}>
-              {KIND_ORDER.map(key => {
-                const meta = KIND_META[key];
-                const selected = form.kind === key;
-                const locked = isEdit && !selected;
-
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    activeOpacity={0.88}
-                    disabled={locked}
+              {KIND_ORDER.map(key => (
+                <View key={key} style={styles.kindCell}>
+                  <KindCard
+                    {...KIND_META[key]}
+                    imageHeight={78}
+                    selected={form.kind === key}
+                    disabled={isEdit && form.kind !== key}
                     onPress={() => handleKindChange(key)}
-                    style={[
-                      styles.kindTile,
-                      selected && {
-                        borderColor: meta.color,
-                        backgroundColor: meta.bg,
-                      },
-                      locked && styles.kindLocked,
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.kindImageBox,
-                        { backgroundColor: meta.bg },
-                      ]}
-                    >
-                      <Image
-                        source={meta.image}
-                        resizeMode={meta.imageMode}
-                        style={[
-                          styles.kindImage,
-                          meta.imageMode === 'contain' &&
-                            styles.kindImageContain,
-                        ]}
-                      />
-                      {selected && (
-                        <View
-                          style={[
-                            styles.kindCheck,
-                            { backgroundColor: meta.color },
-                          ]}
-                        >
-                          <CircleCheck size={13} color={C.white} />
-                        </View>
-                      )}
-                    </View>
-                    <Text
-                      style={[
-                        styles.kindLabel,
-                        selected && { color: meta.color },
-                      ]}
-                    >
-                      {meta.label}
-                    </Text>
-                    <Text style={styles.kindTagline} numberOfLines={2}>
-                      {meta.tagline}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+                  />
+                </View>
+              ))}
             </View>
             {isEdit && (
               <Text style={styles.hint}>
                 {t('marketSell.typeCantBeChangedAfter')}
               </Text>
+            )}
+
+            {isLivestock && !isEdit && (
+              <VoiceActionButton
+                label={t('voiceFlow.button.sellAnimal')}
+                onPress={() => setVoiceOpen(true)}
+              />
             )}
 
             <View style={styles.card}>
@@ -514,7 +558,7 @@ export default function MarketSellScreen({ navigation, route }) {
                     scroll={false}
                     options={categoryOptions}
                     value={form.category}
-                    onChange={value => setField('category', value)}
+                    onChange={handleCategoryChange}
                   />
                 )}
               </Field>
@@ -522,7 +566,7 @@ export default function MarketSellScreen({ navigation, route }) {
               <Field
                 label={t('marketSell.title')}
                 hint={
-                  selectedCategory?.examples?.length
+                  !isLivestock && selectedCategory?.examples?.length
                     ? `e.g. ${selectedCategory.examples.slice(0, 3).join(', ')}`
                     : null
                 }
@@ -531,7 +575,9 @@ export default function MarketSellScreen({ navigation, route }) {
                   value={form.title}
                   onChangeText={value => setField('title', value)}
                   placeholder={
-                    isEquipment
+                    isLivestock
+                      ? t('livestock.titlePlaceholder')
+                      : isEquipment
                       ? t('marketSell.mahindra575DiTractor')
                       : t('marketSell.freshSoybeanJs335')
                   }
@@ -546,7 +592,9 @@ export default function MarketSellScreen({ navigation, route }) {
                   value={form.description}
                   onChangeText={value => setField('description', value)}
                   placeholder={
-                    isEquipment
+                    isLivestock
+                      ? t('livestock.descriptionPlaceholder')
+                      : isEquipment
                       ? t('marketSell.serviceHistoryAttachmentsIncludedReason')
                       : t('marketSell.moisturePackingStorageQualityDetails')
                   }
@@ -560,7 +608,10 @@ export default function MarketSellScreen({ navigation, route }) {
             </View>
 
             {/* PHOTOS */}
-            <Text style={styles.sectionTitle}>{t('marketSell.photos')}</Text>
+            <SectionHeading
+              icon={<Camera />}
+              title={t('marketSell.photos')}
+            />
             <Text style={styles.hint}>
               {t('marketSell.clearPhotosGetMoreOffers', {MAX_IMAGES})}
             </Text>
@@ -618,19 +669,33 @@ export default function MarketSellScreen({ navigation, route }) {
             </ScrollView>
 
             {/* QUANTITY & PRICE */}
-            <Text style={styles.sectionTitle}>{t('marketSell.quantityPrice')}</Text>
+            <SectionHeading
+              icon={<IndianRupee />}
+              title={t('marketSell.quantityPrice')}
+            />
             <View style={styles.card}>
-              <Field label={t('marketSell.unit')}>
-                <ChipRow
-                  options={unitOptions}
-                  value={form.unit}
-                  onChange={value => setField('unit', value)}
-                />
-              </Field>
+              {!isLivestock && (
+                <Field label={t('marketSell.unit')}>
+                  <ChipRow
+                    scroll={false}
+                    options={unitOptions}
+                    value={form.unit}
+                    onChange={value => setField('unit', value)}
+                  />
+                </Field>
+              )}
 
               <View style={styles.row}>
                 <View style={styles.flex}>
-                  <Field label={isEdit ? t('marketSell.quantityLeft') : t('marketSell.quantity')}>
+                  <Field
+                    label={
+                      isLivestock
+                        ? t('livestock.fields.count')
+                        : isEdit
+                        ? t('marketSell.quantityLeft')
+                        : t('marketSell.quantity')
+                    }
+                  >
                     <TextInput
                       value={form.quantity}
                       onChangeText={value => setField('quantity', value)}
@@ -645,7 +710,11 @@ export default function MarketSellScreen({ navigation, route }) {
                 </View>
 
                 <View style={styles.flex}>
-                  <Field label={t('marketSell.pricePer', {unit: form.unit})}>
+                  <Field
+                    label={t('marketSell.pricePer', {
+                      unit: unitLabel(form.unit),
+                    })}
+                  >
                     <View style={[styles.input, styles.priceBox]}>
                       <Text style={styles.rupee}>₹</Text>
                       <TextInput
@@ -667,16 +736,20 @@ export default function MarketSellScreen({ navigation, route }) {
                 </Text>
               )}
 
-              <Field label={t('marketSell.minimumOrderOptional')}>
-                <TextInput
-                  value={form.minOrderQuantity}
-                  onChangeText={value => setField('minOrderQuantity', value)}
-                  placeholder={t('marketSell.smallestAmountABuyerCan', {unit: form.unit})}
-                  placeholderTextColor={C.placeholder}
-                  keyboardType="decimal-pad"
-                  style={styles.input}
-                />
-              </Field>
+              {(!isLivestock || Number(form.quantity) > 1) && (
+                <Field label={t('marketSell.minimumOrderOptional')}>
+                  <TextInput
+                    value={form.minOrderQuantity}
+                    onChangeText={value => setField('minOrderQuantity', value)}
+                    placeholder={t('marketSell.smallestAmountABuyerCan', {
+                      unit: unitLabel(form.unit),
+                    })}
+                    placeholderTextColor={C.placeholder}
+                    keyboardType="decimal-pad"
+                    style={styles.input}
+                  />
+                </Field>
+              )}
 
               {Number.isFinite(totalValue) && totalValue > 0 && (
                 <View style={styles.totalRow}>
@@ -696,7 +769,197 @@ export default function MarketSellScreen({ navigation, route }) {
             </View>
 
             {/* KIND SPECIFIC */}
-            {form.kind === 'INPUTS' ? (
+            {isLivestock ? (
+              <>
+                <SectionHeading
+                  icon={<PawPrint size={16} color={C.orange} />}
+                  color={C.orange}
+                  title={t('livestock.animalDetails')}
+                />
+                <View style={styles.card}>
+                  {!!BREEDS[form.category]?.length && (
+                    <Field label={t('livestock.commonBreeds')}>
+                      <ChipRow
+                        scroll={false}
+                        options={BREEDS[form.category].map(breed => ({
+                          key: breed,
+                          label: breedLabel(breed),
+                        }))}
+                        value={form.breed}
+                        onChange={value => setField('breed', value)}
+                      />
+                    </Field>
+                  )}
+
+                  <Field label={t('livestock.fields.breed')}>
+                    <TextInput
+                      value={form.breed}
+                      onChangeText={value => setField('breed', value)}
+                      placeholder={t('livestock.breedPlaceholder')}
+                      placeholderTextColor={C.placeholder}
+                      maxLength={100}
+                      style={styles.input}
+                    />
+                  </Field>
+
+                  {!!form.category && !fixedGender(form.category) && (
+                    <Field label={t('livestock.genderRequired')}>
+                      <ChipRow
+                        scroll={false}
+                        options={genderOptions(
+                          form.category,
+                          form.quantity,
+                        ).map(key => ({
+                          key,
+                          label: t(`livestock.genders.${key}`),
+                        }))}
+                        value={form.gender}
+                        onChange={value => setField('gender', value)}
+                      />
+                    </Field>
+                  )}
+
+                  <View style={styles.row}>
+                    <View style={styles.flex}>
+                      <Field label={t('livestock.ageYearsRequired')}>
+                        <TextInput
+                          value={form.ageYears}
+                          onChangeText={value => setField('ageYears', value)}
+                          placeholder="3"
+                          placeholderTextColor={C.placeholder}
+                          keyboardType="number-pad"
+                          maxLength={2}
+                          style={styles.input}
+                        />
+                      </Field>
+                    </View>
+                    <View style={styles.flex}>
+                      <Field label={t('livestock.ageExtraMonths')}>
+                        <TextInput
+                          value={form.ageExtraMonths}
+                          onChangeText={value =>
+                            setField('ageExtraMonths', value)
+                          }
+                          placeholder="6"
+                          placeholderTextColor={C.placeholder}
+                          keyboardType="number-pad"
+                          maxLength={3}
+                          style={styles.input}
+                        />
+                      </Field>
+                    </View>
+                  </View>
+
+                  <Field label={t('livestock.weightOptional')}>
+                    <TextInput
+                      value={form.weightKg}
+                      onChangeText={value => setField('weightKg', value)}
+                      placeholder="350"
+                      placeholderTextColor={C.placeholder}
+                      keyboardType="decimal-pad"
+                      maxLength={6}
+                      style={styles.input}
+                    />
+                  </Field>
+
+                  {!!form.category && hasMilk(form.category, gender) && (
+                    <View style={styles.row}>
+                      <View style={styles.flex}>
+                        <Field label={t('livestock.fields.milk')}>
+                          <TextInput
+                            value={form.milkYieldPerDay}
+                            onChangeText={value =>
+                              setField('milkYieldPerDay', value)
+                            }
+                            placeholder="10"
+                            placeholderTextColor={C.placeholder}
+                            keyboardType="decimal-pad"
+                            maxLength={5}
+                            style={styles.input}
+                          />
+                        </Field>
+                      </View>
+                      <View style={styles.flex}>
+                        <Field label={t('livestock.fields.lactation')}>
+                          <TextInput
+                            value={form.lactationNumber}
+                            onChangeText={value =>
+                              setField('lactationNumber', value)
+                            }
+                            placeholder="2"
+                            placeholderTextColor={C.placeholder}
+                            keyboardType="number-pad"
+                            maxLength={2}
+                            style={styles.input}
+                          />
+                        </Field>
+                      </View>
+                    </View>
+                  )}
+
+                  {!!gender && canBePregnant(form.category, gender) && (
+                    <>
+                      <SwitchRow
+                        label={t('livestock.fields.pregnant')}
+                        value={form.isPregnant}
+                        onValueChange={value => setField('isPregnant', value)}
+                      />
+                      {form.isPregnant && (
+                        <Field label={t('livestock.pregnancyMonthsOptional')}>
+                          <TextInput
+                            value={form.pregnancyMonths}
+                            onChangeText={value =>
+                              setField('pregnancyMonths', value)
+                            }
+                            placeholder="5"
+                            placeholderTextColor={C.placeholder}
+                            keyboardType="number-pad"
+                            maxLength={2}
+                            style={styles.input}
+                          />
+                        </Field>
+                      )}
+                    </>
+                  )}
+
+                  <SwitchRow
+                    label={t('livestock.fields.vaccinated')}
+                    description={t('livestock.vaccinatedHint')}
+                    value={form.isVaccinated}
+                    onValueChange={value => setField('isVaccinated', value)}
+                  />
+
+                  <Field label={t('livestock.fields.health')}>
+                    <TextInput
+                      value={form.healthNotes}
+                      onChangeText={value => setField('healthNotes', value)}
+                      placeholder={t('livestock.healthPlaceholder')}
+                      placeholderTextColor={C.placeholder}
+                      maxLength={500}
+                      multiline
+                      textAlignVertical="top"
+                      style={[styles.input, styles.textArea]}
+                    />
+                  </Field>
+
+                  <Field
+                    label={t('livestock.earTagOptional')}
+                    hint={t('livestock.earTagHint')}
+                  >
+                    <TextInput
+                      value={form.earTagNumber}
+                      onChangeText={value => setField('earTagNumber', value)}
+                      placeholder="123456789012"
+                      placeholderTextColor={C.placeholder}
+                      keyboardType="number-pad"
+                      maxLength={14}
+                      style={styles.input}
+                    />
+                  </Field>
+                </View>
+                <Text style={styles.hint}>{t('livestock.sellerRules')}</Text>
+              </>
+            ) : form.kind === 'INPUTS' ? (
               <>
                 <SectionHeading
                   icon={<FlaskConical size={16} color={C.orange} />}
@@ -1046,6 +1309,12 @@ export default function MarketSellScreen({ navigation, route }) {
       )}
 
       <FeedbackModal {...feedback.modalProps} />
+
+      <VoiceFlowOverlay
+        visible={voiceOpen}
+        flow={voiceFlow}
+        onClose={() => setVoiceOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -1068,56 +1337,11 @@ const styles = StyleSheet.create({
   },
   tipText: { color: C.white, fontSize: 11, fontWeight: '800' },
 
-  kindRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  kindTile: {
-    flex: 1,
-    backgroundColor: C.white,
-    borderRadius: 18,
-    padding: 8,
-    paddingBottom: 10,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    ...MARKET_SHADOW,
-  },
-  kindLocked: { opacity: 0.45 },
-  kindImageBox: { height: 70, borderRadius: 13, overflow: 'hidden' },
-  kindImage: { width: '100%', height: '100%' },
+  kindRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+  kindCell: { flexDirection: 'row', width: '47%', flexGrow: 1 },
   kindImageContain: { transform: [{ scale: 0.9 }] },
-  kindCheck: {
-    position: 'absolute',
-    top: 5,
-    right: 5,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kindLabel: { fontSize: 12.5, fontWeight: '900', color: C.dark, marginTop: 8 },
-  kindTagline: {
-    fontSize: 9.5,
-    fontWeight: '600',
-    color: C.muted,
-    marginTop: 2,
-    lineHeight: 13,
-  },
-  sectionIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   loader: { alignSelf: 'flex-start', marginVertical: 8 },
 
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: C.dark,
-    letterSpacing: -0.3,
-    marginTop: 22,
-  },
-  sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', gap: 9 },
   hint: {
     fontSize: 11,
     color: C.muted,
@@ -1188,7 +1412,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginTop: 14,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1.2,
+    borderColor: `${C.green}2E`,
+    backgroundColor: `${C.green}0A`,
   },
+  switchRowOn: { borderColor: C.green, backgroundColor: C.lightGreen },
   switchLabel: { fontSize: 13, fontWeight: '800', color: C.dark },
 
   imageList: { gap: 10, paddingVertical: 12 },

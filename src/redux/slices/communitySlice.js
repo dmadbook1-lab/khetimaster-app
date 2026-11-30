@@ -407,6 +407,23 @@ const communitySlice = createSlice({
 
         state.following[userId] = !follow;
       });
+
+    // my photo changed on the profile screens: update my loaded posts too
+    // (matchers must come after every addCase)
+    builder.addMatcher(
+      action =>
+        action.type === 'auth/saveProfilePhoto/fulfilled' ||
+        action.type === 'auth/removeProfilePhoto/fulfilled',
+      (state, action) => {
+        const { userId, avatar } = action.payload;
+
+        Object.values(state.postsById).forEach(post => {
+          if (userId && String(post.author?._id) === String(userId)) {
+            post.author.avatar = avatar;
+          }
+        });
+      },
+    );
   },
 });
 

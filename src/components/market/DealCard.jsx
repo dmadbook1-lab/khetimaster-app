@@ -4,6 +4,7 @@ import {Leaf, Tractor} from 'lucide-react-native';
 
 import {MARKET_COLORS as C, MARKET_SHADOW} from './theme';
 import {StatusPill} from './MarketBits';
+import {getKindMeta} from './kinds';
 import {
   DEAL_STATUS_META,
   describeDealState,
@@ -29,6 +30,8 @@ function DealCard({deal, onPress}) {
         <View style={styles.imageBox}>
           {image ? (
             <Image source={{uri: image}} style={styles.image} />
+          ) : snapshot.kind === 'LIVESTOCK' ? (
+            <Image source={getKindMeta('LIVESTOCK').image} style={styles.image} />
           ) : snapshot.kind === 'EQUIPMENT' ? (
             <Tractor size={24} color={C.green} />
           ) : (

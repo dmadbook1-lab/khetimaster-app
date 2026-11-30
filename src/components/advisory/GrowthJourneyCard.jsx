@@ -6,6 +6,7 @@ import {Animated, Easing, StyleSheet, Text, View} from 'react-native';
 import {Sprout} from 'lucide-react-native';
 
 import {COLORS, GROWTH_STEPS, getGrowthStepIndex} from './advisoryTheme';
+import TintedCard, {SectionIcon} from '../common/TintedCard';
 
 /*
 |--------------------------------------------------------------------------
@@ -112,11 +113,9 @@ export default function GrowthJourneyCard({growth, isBarren}) {
   }
 
   return (
-    <View style={styles.card}>
+    <TintedCard tone="teal">
       <View style={styles.header}>
-        <View style={styles.iconBox}>
-          <Sprout size={18} color={COLORS.green} strokeWidth={2.3} />
-        </View>
+        <SectionIcon tone="teal" icon={Sprout} />
 
         <View style={styles.headerText}>
           <Text style={styles.title}>{t('advisory.growth_journey')}</Text>
@@ -196,35 +195,16 @@ export default function GrowthJourneyCard({growth, isBarren}) {
           </View>
         ) : null}
       </View>
-    </View>
+    </TintedCard>
   );
 }
 
 const NODE = 44;
 
 const styles = StyleSheet.create({
-  card: {
-    marginTop: 14,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-
-  iconBox: {
-    width: 37,
-    height: 37,
-    borderRadius: 11,
-    backgroundColor: COLORS.mintSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
   },
 
   headerText: {

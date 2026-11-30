@@ -32,6 +32,26 @@ function getErrorMessage(error, fallback) {
   return safeStringifyForReject(raw);
 }
 
+// Prints the real reason a farm weather call failed (dev builds only).
+// Headers are left out so the API key never reaches the console.
+function logFarmWeatherError(step, error, sent) {
+  if (!__DEV__) {
+    return;
+  }
+
+  console.log(
+    `[FarmWeather] ${step} FAILED\n` +
+      safeStringifyForReject({
+        status: error?.response?.status ?? 'no response',
+        serverReply: error?.response?.data ?? null,
+        message: error?.message,
+        code: error?.code,
+        url: error?.config?.url,
+        sent,
+      }),
+  );
+}
+
 /**
  * ---------------------------------------------------------
  * VISUAL CROSSING
@@ -100,6 +120,8 @@ export const createAOI = createAsyncThunk(
 
       return response.data?.id ?? response.data;
     } catch (error) {
+      logFarmWeatherError('Step 1: create farm shape', error, payload);
+
       return rejectWithValue(
         getErrorMessage(error, i18n.t('weatherSlice.failedToCreateWeatherAoi')),
       );
@@ -169,6 +191,8 @@ export const fetchForecastData = createAsyncThunk(
 
       return response.data;
     } catch (error) {
+      logFarmWeatherError('Step 2: forecast', error, {geometry_id});
+
       return rejectWithValue(
         getErrorMessage(error, i18n.t('weatherSlice.failedToFetchForecastData')),
       );
@@ -205,6 +229,8 @@ export const fetchAOICurrentWeather = createAsyncThunk(
 
       return response.data;
     } catch (error) {
+      logFarmWeatherError('Step 2: current weather', error, {geometry_id});
+
       return rejectWithValue(
         getErrorMessage(
           error,

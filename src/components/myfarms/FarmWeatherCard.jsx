@@ -257,6 +257,13 @@ export default function FarmWeatherCard({
   const loadWeather = useCallback(
     async ({forceCreate = false} = {}) => {
       if (!geometry) {
+        if (__DEV__) {
+          console.log(
+            '[FarmWeather] no usable farm boundary',
+            JSON.stringify(farmData?.field),
+          );
+        }
+
         setLocalError(
           i18n.t('farmWeather.no_boundary'),
         );
@@ -268,6 +275,19 @@ export default function FarmWeatherCard({
 
       try {
         let currentAoiId = aoiId;
+
+        if (__DEV__) {
+          console.log(
+            '[FarmWeather] loading',
+            JSON.stringify({
+              farmId: farmData?._id,
+              farmName: farmData?.fieldName || farmData?.name,
+              acre: farmData?.acre,
+              points: farmData?.field?.length,
+              reusedShapeId: !forceCreate && aoiId ? aoiId : null,
+            }),
+          );
+        }
 
         if (!currentAoiId || forceCreate) {
           const result = await dispatch(
@@ -307,6 +327,13 @@ export default function FarmWeatherCard({
           ).unwrap(),
         ]);
       } catch (err) {
+        if (__DEV__) {
+          console.log(
+            '[FarmWeather] load stopped:',
+            typeof err === 'string' ? err : err?.message,
+          );
+        }
+
         setLocalError(
           typeof err === 'string'
             ? err
@@ -319,6 +346,9 @@ export default function FarmWeatherCard({
       dispatch,
       geometry,
       aoiId,
+      farmData?._id,
+      farmData?.acre,
+      farmData?.field,
       farmData?.fieldName,
       farmData?.name, t,
     ],

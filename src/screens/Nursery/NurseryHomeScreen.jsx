@@ -16,11 +16,9 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   ArrowRight,
-  ArrowUpDown,
   Banknote,
   BookUser,
   Check,
@@ -64,9 +62,11 @@ import { formatRupees } from '../../utils/marketFormat';
 import {useTranslation} from 'react-i18next';
 import i18n from 'i18next';
 import {tOpt} from '../../utils/tOpt';
+import HubCard from '../../components/common/HubCard';
 import VoiceActionButton from '../../components/voice/VoiceActionButton';
 import VoiceFlowOverlay from '../../components/voice/VoiceFlowOverlay';
 import { useNurseryVoiceFlow } from '../../components/voice/flows/useFindVoiceFlows';
+import { SortButton, ToggleChip } from '../../components/common/FilterControls';
 
 const { width } = Dimensions.get('window');
 const GUTTER = 16;
@@ -293,85 +293,56 @@ export default function NurseryHomeScreen({ navigation }) {
       <View style={styles.section}>
         {/* QUICK ACTIONS */}
         <View style={styles.ctaRow}>
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="green"
+            icon={BookUser}
+            title={t('nurseryHome.buyPlants')}
+            text={t('nurseryHome.browseAllPlants')}
             onPress={() => {
               setCategory('');
               scrollToResults();
             }}
-          >
-            <View
-              style={[styles.shortcutIcon, { backgroundColor: C.lightGreen }]}
-            >
-              <BookUser size={19} color={C.green} />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('nurseryHome.buyPlants')}</Text>
-            <Text style={styles.shortcutText}>{t('nurseryHome.browseAllPlants')}</Text>
-          </TouchableOpacity>
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="blue"
+            icon={Package}
+            title={t('nurseryHome.myOrders')}
+            text={t('nurseryHome.trackYourPlants')}
             onPress={() => navigation.navigate(NURSERY_ROUTES.ORDERS)}
-          >
-            <View
-              style={[styles.shortcutIcon, { backgroundColor: C.lightBlue }]}
-            >
-              <Package size={19} color={C.blue} />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('nurseryHome.myOrders')}</Text>
-            <Text style={styles.shortcutText}>{t('nurseryHome.trackYourPlants')}</Text>
-          </TouchableOpacity>
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="teal"
+            icon={MapPin}
+            title={t('nurseryHome.plantsNearYou')}
+            text={
+              nearDistrict
+                ? t('nurseryHome.inDistrict', { district: nearDistrict })
+                : t('nurseryHome.inYourDistrict')
+            }
             onPress={() => {
               if (nearDistrict) setNearMe(true);
               scrollToResults();
             }}
-          >
-            <View style={[styles.shortcutIcon, styles.nearIcon]}>
-              <MapPin size={19} color="#DC2626" />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('nurseryHome.plantsNearYou')}</Text>
-            <Text style={styles.shortcutText} numberOfLines={1}>
-              {nearDistrict
-                ? t('nurseryHome.inDistrict', { district: nearDistrict })
-                : t('nurseryHome.inYourDistrict')}
-            </Text>
-          </TouchableOpacity>
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            style={styles.sellCtaWrap}
+          <HubCard
+            theme="amber"
+            icon={Store}
+            title={
+              isSeller ? t('nurseryHome.myNursery') : t('nurseryHome.sellPlants')
+            }
+            text={
+              isSeller
+                ? pendingOrders
+                  ? t('nurseryHome.plantsToSend', { pendingOrders })
+                  : t('nurseryHome.listed', { length: mine.length })
+                : t('nurseryHome.listForFree')
+            }
+            badge={isSeller ? pendingOrders : 0}
             onPress={() => navigation.navigate(NURSERY_ROUTES.MY_LISTINGS)}
-          >
-            <LinearGradient
-              colors={['#F7B733', '#E8890C']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.sellCta}
-            >
-              <View style={styles.sellIcon}>
-                <Store size={19} color="#A25200" />
-              </View>
-              <Text style={styles.sellTitle}>
-                {isSeller ? t('nurseryHome.myNursery') : t('nurseryHome.sellPlants')}
-              </Text>
-              <View style={styles.sellLink}>
-                <Text style={styles.sellLinkText}>
-                  {isSeller
-                    ? pendingOrders
-                      ? t('nurseryHome.plantsToSend', {pendingOrders})
-                      : t('nurseryHome.listed', {length: mine.length})
-                    : t('nurseryHome.listForFree')}
-                </Text>
-                <ArrowRight size={13} color="#3A2400" strokeWidth={2.8} />
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
+          />
         </View>
 
         <VoiceActionButton
@@ -458,28 +429,18 @@ export default function NurseryHomeScreen({ navigation }) {
             </Text>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.sortButton}
+          <SortButton
+            label={sort.label}
             onPress={() => setSortIndex(index => (index + 1) % SORTS.length)}
-          >
-            <ArrowUpDown size={14} color={C.green} />
-            <Text style={styles.sortText}>{sort.label}</Text>
-          </TouchableOpacity>
+          />
         </View>
 
         {!!nearDistrict && (
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <ToggleChip
+            label={t('nurseryHome.onlyNear', {nearDistrict})}
+            active={nearMe}
             onPress={() => setNearMe(value => !value)}
-            style={[styles.toggleChip, nearMe && styles.toggleChipActive]}
-          >
-            <Text
-              style={[styles.toggleText, nearMe && styles.toggleTextActive]}
-            >
-              {t('nurseryHome.onlyNear', {nearDistrict})}
-            </Text>
-          </TouchableOpacity>
+          />
         )}
         <View style={styles.headerEnd} />
       </View>
@@ -614,63 +575,6 @@ const styles = StyleSheet.create({
   trustText: { color: C.white, fontSize: 10.5, fontWeight: '800' },
 
   ctaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 18 },
-  shortcut: {
-    width: '47.8%',
-    flexGrow: 1,
-    borderRadius: 22,
-    backgroundColor: C.white,
-    padding: 15,
-    minHeight: 132,
-    ...MARKET_SHADOW,
-  },
-  shortcutIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shortcutTitle: {
-    marginTop: 'auto',
-    fontSize: 15,
-    fontWeight: '900',
-    color: C.dark,
-  },
-  shortcutText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: C.muted,
-    marginTop: 2,
-  },
-  sellCtaWrap: { width: '47.8%', flexGrow: 1, borderRadius: 22, ...MARKET_SHADOW },
-  nearIcon: { backgroundColor: '#FDECEC' },
-  sellCta: { flex: 1, borderRadius: 22, padding: 15, minHeight: 132 },
-  sellIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sellTitle: {
-    marginTop: 'auto',
-    color: '#2E1C00',
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  sellLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  sellLinkText: { color: '#3A2400', fontSize: 11, fontWeight: '900' },
 
   sectionTitle: {
     marginTop: 24,
@@ -757,34 +661,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: C.muted,
   },
-  sortButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: C.lightGreen,
-  },
-  sortText: { fontSize: 11, fontWeight: '900', color: C.green },
-  toggleChip: {
-    alignSelf: 'flex-start',
-    marginTop: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#C3CDC7',
-    backgroundColor: C.white,
-  },
-  toggleChipActive: {
-    borderStyle: 'solid',
-    borderColor: C.blue,
-    backgroundColor: C.lightBlue,
-  },
-  toggleText: { fontSize: 11, fontWeight: '800', color: C.muted },
-  toggleTextActive: { color: C.blue },
   headerEnd: { height: 14 },
   footerLoader: { marginVertical: 16 },
 

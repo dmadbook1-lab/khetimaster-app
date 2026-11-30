@@ -184,3 +184,24 @@ export const bestGain = summary => {
 
   return { amount: best - average, percent: percentDiff(best, average) };
 };
+
+/*
+ * Direction of the week: the first against the last day that had a
+ * price. Moves under 2% count as steady. null with fewer than two days.
+ */
+export const priceTrend = points => {
+  const known = (points || []).filter(point => isPrice(point.value));
+  if (known.length < 2) return null;
+
+  const first = known[0];
+  const last = known[known.length - 1];
+  const change = Math.round(last.value - first.value);
+  const steady = Math.abs(change) < first.value * 0.02;
+
+  return {
+    direction: steady ? 'steady' : change > 0 ? 'up' : 'down',
+    change,
+    from: first.label,
+    to: last.label,
+  };
+};

@@ -8,9 +8,9 @@ import {
 } from 'react-native';
 
 import {CalendarDays} from 'lucide-react-native';
+import TintedCard, {SectionIcon} from '../common/TintedCard';
 
 const GREEN = '#16883E';
-const PALE_GREEN = '#F5FBF7';
 const TEXT = '#142018';
 const MUTED = '#728078';
 
@@ -21,15 +21,9 @@ export default function ObservationCard({
 }) {
   const { t } = useTranslation();
   return (
-    <View style={styles.card}>
+    <TintedCard tone="purple" style={styles.row}>
       <View style={styles.left}>
-        <View style={styles.icon}>
-          <CalendarDays
-            size={17}
-            color={GREEN}
-            strokeWidth={2}
-          />
-        </View>
+        <SectionIcon tone="purple" icon={CalendarDays} />
 
         <View>
           <Text style={styles.label}>
@@ -53,18 +47,14 @@ export default function ObservationCard({
           {selectedIndex || '--'}
         </Text>
       </View>
-    </View>
+    </TintedCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     marginTop: 12,
     padding: 13,
-    borderRadius: 16,
-    backgroundColor: PALE_GREEN,
-    borderWidth: 1,
-    borderColor: '#DCEFE2',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -74,16 +64,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-  },
-
-  icon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 9,
   },
 
   label: {

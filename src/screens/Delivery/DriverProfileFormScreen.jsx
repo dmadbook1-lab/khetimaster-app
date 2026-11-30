@@ -12,6 +12,7 @@ import {
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   BadgeCheck,
+  Check,
   IndianRupee,
   LocateFixed,
   MapPin,
@@ -25,7 +26,10 @@ import {useTranslation} from 'react-i18next';
 import {useLiveRegionPrefill} from '../../context/LocationContext';
 import MarketHero, {TopInset} from '../../components/market/MarketHero';
 import {MarketButton} from '../../components/market/MarketBits';
-import {MARKET_COLORS as C} from '../../components/market/theme';
+import {
+  MARKET_COLORS as C,
+  MARKET_SHADOW,
+} from '../../components/market/theme';
 import FeedbackModal, {useFeedbackModal} from '../../components/common/FeedbackModal';
 import {
   Field,
@@ -274,6 +278,11 @@ export default function DriverProfileFormScreen({navigation}) {
                     activeOpacity={0.85}
                     onPress={() => chooseVehicle(vehicle)}
                     style={[styles.vehicleTile, selected && styles.vehicleTileOn]}>
+                    {selected && (
+                      <View style={styles.vehicleTick}>
+                        <Check size={11} color={C.white} strokeWidth={4} />
+                      </View>
+                    )}
                     <VehicleBadge type={vehicle.key} size={40} />
                     <Text style={[styles.vehicleName, selected && styles.vehicleNameOn]} numberOfLines={1}>
                       {vehicleLabel(vehicle.key)}
@@ -459,12 +468,25 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: 'center',
     padding: 10,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: C.border,
+    borderColor: `${C.green}26`,
     backgroundColor: C.white,
+    ...MARKET_SHADOW,
   },
-  vehicleTileOn: {borderColor: C.green, backgroundColor: C.lightGreen},
+  vehicleTileOn: {borderWidth: 2, borderColor: C.green, backgroundColor: C.mint},
+  vehicleTick: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 19,
+    height: 19,
+    borderRadius: 10,
+    backgroundColor: C.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
   vehicleName: {fontSize: 11.5, fontWeight: '900', color: C.dark, marginTop: 6},
   vehicleNameOn: {color: C.green},
   vehicleSub: {fontSize: 10, fontWeight: '700', color: C.muted, marginTop: 1},

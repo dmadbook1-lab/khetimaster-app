@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import React, {useMemo, useState} from 'react';
 
 import {
+  Image,
   LayoutAnimation,
   Platform,
   StyleSheet,
@@ -11,7 +12,8 @@ import {
   View,
 } from 'react-native';
 
-import {Check, ChevronDown, ClipboardList} from 'lucide-react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {Check, ChevronRight, ClipboardList} from 'lucide-react-native';
 
 import {
   ACTIVITY_UI,
@@ -21,6 +23,7 @@ import {
   describeProduct,
   splitActivityDetails,
 } from './advisoryTheme';
+import TintedCard, {SectionIcon} from '../common/TintedCard';
 
 if (
   Platform.OS === 'android' &&
@@ -28,6 +31,61 @@ if (
 ) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
+
+// artwork and colours of each activity card
+const CARD_UI = {
+  SPRAY: {
+    art: require('../../assets/advisory/spray.jpg'),
+    colors: ['#E9DEFF', '#F7F3FF'],
+    main: '#6D3FD6',
+    tagBg: '#DCCBFF',
+  },
+  FERTIGATION: {
+    art: require('../../assets/advisory/fertigation.jpg'),
+    colors: ['#D9F5DC', '#F2FBF2'],
+    main: '#1B8A2F',
+    tagBg: '#C2EEC7',
+  },
+  IRRIGATION: {
+    art: require('../../assets/advisory/irrigation.jpg'),
+    colors: ['#D5ECFF', '#F0F8FF'],
+    main: '#1479D6',
+    tagBg: '#BFE0FF',
+  },
+  WEATHER: {
+    art: require('../../assets/advisory/weather.jpg'),
+    colors: ['#FFE3D3', '#FFF5EF'],
+    main: '#E8640C',
+    tagBg: '#FFCFC8',
+    tagText: '#C62828',
+  },
+  CROP_RISK: {
+    art: require('../../assets/advisory/crop-risk.jpg'),
+    colors: ['#FFF0BF', '#FFFBEA'],
+    main: '#D99A00',
+    tagBg: '#FFE38F',
+    tagText: '#8A5A00',
+  },
+  MONITORING: {
+    art: require('../../assets/advisory/monitoring.jpg'),
+    colors: ['#E6DCFF', '#F6F3FF'],
+    main: '#6B35D1',
+    tagBg: '#D8C8FF',
+  },
+  CARBON_TRACKING: {
+    art: require('../../assets/advisory/carbon.jpg'),
+    colors: ['#D6F6E0', '#F1FCF4'],
+    main: '#168A3A',
+    tagBg: '#BDEFCC',
+  },
+};
+
+const FALLBACK_CARD_UI = {
+  art: null,
+  colors: ['#E8EDF2', '#F8FAFC'],
+  main: '#475569',
+  tagBg: '#D8E0E8',
+};
 
 const PROGRESS_ORDER = PROGRESS_STEPS.map(step => step.key);
 
@@ -76,14 +134,20 @@ function ProgressStepper({value, color, saving, onChange}) {
 |--------------------------------------------------------------------------
 */
 
-function ActivityRow({activity, expanded, onToggle, saving, onProgress, isLast}) {
+function ActivityRow({activity, expanded, onToggle, saving, onProgress, temperature}) {
   const {t} = useTranslation();
   const ui = ACTIVITY_UI[activity.type] || {
     ...FALLBACK_ACTIVITY_UI,
     tag: activity.type,
   };
+  const card = CARD_UI[activity.type] || FALLBACK_CARD_UI;
   const Icon = ui.icon;
   const done = activity.progress === 'completed';
+  const isWeather = activity.type === 'WEATHER';
+  const hasTemperature =
+    temperature !== null &&
+    temperature !== undefined &&
+    Number.isFinite(Number(temperature));
 
   const {products, rows} = useMemo(
     () => splitActivityDetails(activity.details),
@@ -91,31 +155,59 @@ function ActivityRow({activity, expanded, onToggle, saving, onProgress, isLast})
   );
 
   return (
-    <View style={[styles.row, !isLast && styles.rowDivider]}>
+    <LinearGradient
+      colors={card.colors}
+      start={{x: 0, y: 0}}
+      end={{x: 1, y: 1}}
+      style={[styles.activity, {shadowColor: card.main}]}>
       <TouchableOpacity
-        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityState={{expanded}}
+        activeOpacity={0.8}
         onPress={onToggle}
-        style={styles.rowHead}>
-        <View style={[styles.rowIcon, {backgroundColor: ui.soft}]}>
-          <Icon size={19} color={ui.color} strokeWidth={2.2} />
+        style={styles.activityHead}>
+        <View style={styles.art}>
+          {card.art ? (
+            <Image
+              source={card.art}
+              style={isWeather ? styles.weatherImage : styles.artImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={styles.artFallback}>
+              <Icon size={32} color={card.main} strokeWidth={2} />
+            </View>
+          )}
+
+          {isWeather ? (
+            <View style={styles.temperature}>
+              {hasTemperature ? (
+                <Text style={styles.temperatureText}>
+                  {Number(temperature).toFixed(1)}°C
+                </Text>
+              ) : (
+                <Icon size={16} color="#FFFFFF" strokeWidth={2.4} />
+              )}
+            </View>
+          ) : null}
 
           {done ? (
-            <View style={[styles.doneBadge, {backgroundColor: ui.color}]}>
-              <Check size={8} color="#FFFFFF" strokeWidth={3.5} />
+            <View style={styles.doneBadge}>
+              <Check size={12} color="#FFFFFF" strokeWidth={3.5} />
             </View>
           ) : null}
         </View>
 
         <View style={styles.rowText}>
           <View style={styles.rowTitleLine}>
-            <Text
-              style={[styles.rowTitle, done && styles.rowTitleDone]}
-              numberOfLines={1}>
+            <Text style={[styles.rowTitle, done && styles.rowTitleDone]}>
               {activity.title}
             </Text>
 
-            <View style={[styles.tag, {backgroundColor: ui.soft}]}>
-              <Text style={[styles.tagText, {color: ui.color}]}>{ui.tag}</Text>
+            <View style={[styles.tag, {backgroundColor: card.tagBg}]}>
+              <Text style={[styles.tagText, {color: card.tagText || card.main}]}>
+                {ui.tag}
+              </Text>
             </View>
           </View>
 
@@ -124,11 +216,14 @@ function ActivityRow({activity, expanded, onToggle, saving, onProgress, isLast})
           </Text>
         </View>
 
-        <ChevronDown
-          size={16}
-          color={COLORS.muted}
-          style={{transform: [{rotate: expanded ? '180deg' : '0deg'}]}}
-        />
+        <View style={[styles.arrow, {backgroundColor: card.main}]}>
+          <ChevronRight
+            size={20}
+            color="#FFFFFF"
+            strokeWidth={3}
+            style={expanded ? styles.arrowOpen : undefined}
+          />
+        </View>
       </TouchableOpacity>
 
       {expanded ? (
@@ -138,7 +233,7 @@ function ActivityRow({activity, expanded, onToggle, saving, onProgress, isLast})
               {products.map((product, index) => (
                 <View
                   key={`${product?.name || index}`}
-                  style={[styles.product, {borderLeftColor: ui.color}]}>
+                  style={[styles.product, {borderLeftColor: card.main}]}>
                   <Text style={styles.productName}>
                     {describeProduct(product)}
                   </Text>
@@ -150,7 +245,7 @@ function ActivityRow({activity, expanded, onToggle, saving, onProgress, isLast})
                   ) : null}
 
                   {product?.totalKgFarm != null ? (
-                    <Text style={[styles.productTotal, {color: ui.color}]}>
+                    <Text style={[styles.productTotal, {color: card.main}]}>
                       {t('activityPlanCard.kgForWholeFarm', {totalKgFarm: product.totalKgFarm})}
                     </Text>
                   ) : null}
@@ -168,7 +263,7 @@ function ActivityRow({activity, expanded, onToggle, saving, onProgress, isLast})
               ) : (
                 row.values.map((value, index) => (
                   <View key={index} style={styles.bulletLine}>
-                    <View style={[styles.bullet, {backgroundColor: ui.color}]} />
+                    <View style={[styles.bullet, {backgroundColor: card.main}]} />
 
                     <Text style={styles.detailValue}>{value}</Text>
                   </View>
@@ -181,13 +276,13 @@ function ActivityRow({activity, expanded, onToggle, saving, onProgress, isLast})
 
           <ProgressStepper
             value={activity.progress}
-            color={ui.color}
+            color={card.main}
             saving={saving}
             onChange={onProgress}
           />
         </View>
       ) : null}
-    </View>
+    </LinearGradient>
   );
 }
 
@@ -201,6 +296,7 @@ export default function ActivityPlanCard({
   activities = [],
   progressSaving = {},
   onProgress,
+  temperature,
 }) {
   const { t } = useTranslation();
   const [expandedType, setExpandedType] = useState(null);
@@ -220,11 +316,10 @@ export default function ActivityPlanCard({
   };
 
   return (
-    <View style={styles.card}>
+    <View>
+      <TintedCard tone="blue">
       <View style={styles.header}>
-        <View style={styles.iconBox}>
-          <ClipboardList size={18} color={COLORS.green} strokeWidth={2.3} />
-        </View>
+        <SectionIcon tone="blue" icon={ClipboardList} />
 
         <View style={styles.headerText}>
           <Text style={styles.title}>{t('advisory.field_plan')}</Text>
@@ -242,6 +337,7 @@ export default function ActivityPlanCard({
       <View style={styles.planTrack}>
         <View style={[styles.planFill, {width: `${percent}%`}]} />
       </View>
+      </TintedCard>
 
       {activities.map((activity, index) => (
         <ActivityRow
@@ -251,7 +347,7 @@ export default function ActivityPlanCard({
           onToggle={() => toggle(activity.type)}
           saving={Boolean(progressSaving[activity.type])}
           onProgress={progress => onProgress?.(activity.type, progress)}
-          isLast={index === activities.length - 1}
+          temperature={temperature}
         />
       ))}
     </View>
@@ -259,30 +355,9 @@ export default function ActivityPlanCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginTop: 14,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 6,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-
-  iconBox: {
-    width: 37,
-    height: 37,
-    borderRadius: 11,
-    backgroundColor: COLORS.mintSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
   },
 
   headerText: {
@@ -319,9 +394,8 @@ const styles = StyleSheet.create({
   planTrack: {
     height: 5,
     borderRadius: 3,
-    backgroundColor: COLORS.track,
+    backgroundColor: '#FFFFFF',
     marginTop: 14,
-    marginBottom: 4,
     overflow: 'hidden',
   },
 
@@ -331,36 +405,75 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.green,
   },
 
-  row: {
-    paddingVertical: 12,
+  activity: {
+    marginTop: 12,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: {width: 0, height: 5},
+    elevation: 4,
   },
 
-  rowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F3F1',
-  },
-
-  rowHead: {
+  activityHead: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    padding: 8,
   },
 
-  rowIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  art: {
+    width: 94,
+    height: 88,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.65)',
+    marginRight: 11,
+  },
+
+  artImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  // the weather art is wide: it sits above the live temperature
+  weatherImage: {
+    width: '100%',
+    height: '68%',
+  },
+
+  artFallback: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 11,
+  },
+
+  temperature: {
+    position: 'absolute',
+    left: 6,
+    right: 6,
+    bottom: 6,
+    height: 25,
+    borderRadius: 13,
+    backgroundColor: '#8A5426',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  temperatureText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
   },
 
   doneBadge: {
     position: 'absolute',
-    right: -3,
-    bottom: -3,
-    width: 15,
-    height: 15,
-    borderRadius: 8,
+    left: 5,
+    top: 5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#16883E',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
@@ -370,18 +483,22 @@ const styles = StyleSheet.create({
   rowText: {
     flex: 1,
     minWidth: 0,
-    marginRight: 6,
+    marginRight: 8,
   },
 
   rowTitleLine: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    columnGap: 7,
+    rowGap: 3,
   },
 
   rowTitle: {
     flexShrink: 1,
-    color: COLORS.text,
-    fontSize: 13,
+    color: '#0B1B33',
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '900',
   },
 
@@ -391,29 +508,43 @@ const styles = StyleSheet.create({
   },
 
   tag: {
-    marginLeft: 7,
-    paddingHorizontal: 7,
+    paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: 10,
   },
 
   tagText: {
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: '900',
-    letterSpacing: 0.3,
   },
 
   rowMessage: {
-    color: '#4A5650',
-    fontSize: 11,
-    lineHeight: 16,
-    fontWeight: '500',
+    color: '#27324A',
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
     marginTop: 4,
   },
 
+  arrow: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+  },
+
+  arrowOpen: {
+    transform: [{rotate: '90deg'}],
+  },
+
   expanded: {
-    marginTop: 10,
-    marginLeft: 51,
+    marginHorizontal: 8,
+    marginBottom: 8,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.88)',
   },
 
   products: {

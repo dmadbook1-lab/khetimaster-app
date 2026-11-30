@@ -1,4 +1,5 @@
 import apiClient from './client';
+import API_ENDPOINTS from './endpoints';
 
 /*
  * {firstName, lastName, mobileNo, emailId?, address, city, state, pincode,
@@ -6,14 +7,14 @@ import apiClient from './client';
  *  farmField?, comment?}
  */
 export const createSoilTestApi = async data =>
-  (await apiClient.post('/api/soil-tests', data)).data;
+  (await apiClient.post(API_ENDPOINTS.SOIL_TESTS, data)).data;
 
 export const getMySoilTestsApi = async () =>
-  (await apiClient.get('/api/soil-tests/my')).data;
+  (await apiClient.get(API_ENDPOINTS.SOIL_TESTS_MINE)).data;
 
 // Opening a pending test also lets the server check for a finished report.
 export const getSoilTestApi = async id =>
-  (await apiClient.get(`/api/soil-tests/${id}`)).data;
+  (await apiClient.get(API_ENDPOINTS.SOIL_TEST_BY_ID(id))).data;
 
 export const refreshSoilTestApi = async id =>
-  (await apiClient.post(`/api/soil-tests/${id}/refresh`)).data;
+  (await apiClient.post(API_ENDPOINTS.SOIL_TEST_REFRESH(id))).data;

@@ -11,6 +11,7 @@ import {
   formatQuantity,
   getExpiryInfo,
   listingSubtitle,
+  unitLabel,
 } from '../../utils/marketFormat';
 import {useTranslation} from 'react-i18next';
 
@@ -72,7 +73,7 @@ function ListingGridCard({listing, onPress, onToggleSave, width}) {
         <View style={styles.priceOverlay}>
           <Text style={styles.price} numberOfLines={1}>
             ₹{formatAmount(listing.pricePerUnit)}
-            <Text style={styles.priceUnit}>/{listing.unit}</Text>
+            <Text style={styles.priceUnit}>/{unitLabel(listing.unit)}</Text>
           </Text>
           {listing.isNegotiable && <Text style={styles.negotiable}>{t('listingGridCard.negotiable')}</Text>}
         </View>

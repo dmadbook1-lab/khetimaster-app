@@ -24,6 +24,12 @@ export function navigateCommand(id, extra = {}) {
   const command = commandById(id);
   if (!command) return null;
 
+  const params = (command.params || extra.params) && {
+    ...command.params,
+    // what was heard (the animal) is added to the command's own params
+    ...extra.params,
+  };
+
   return {
     type: 'navigate',
     id: command.id,
@@ -31,6 +37,7 @@ export function navigateCommand(id, extra = {}) {
     message: i18n.t(command.message),
     confident: true,
     ...extra,
+    ...(params && { params }),
   };
 }
 
@@ -57,7 +64,10 @@ export function resolveVoiceCommand(transcript = '') {
     case 'crop-price':
       return cropPriceCommand(match.cropId);
     case 'command':
-      return navigateCommand(match.id, { confident: match.confident });
+      return navigateCommand(match.id, {
+        confident: match.confident,
+        ...(match.params && { params: match.params }),
+      });
     case 'greeting':
       return { type: 'greeting', response: i18n.t('voice.greeting') };
     case 'unknown':

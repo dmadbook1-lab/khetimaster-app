@@ -18,6 +18,7 @@ import {
   ChartColumn,
   ChevronDown,
   Info,
+  LayoutGrid,
   MapPin,
   Search,
   X,
@@ -36,7 +37,16 @@ import {
 import LocationSheet from '../../components/mandi/LocationSheet';
 import useMandiSetup from '../../components/mandi/useMandiSetup';
 import CropPhoto from '../../components/mandi/CropPhoto';
-import { MANDI_BANNER } from '../../components/mandi/cropVisuals';
+import VoiceActionButton from '../../components/voice/VoiceActionButton';
+import VoiceFlowOverlay from '../../components/voice/VoiceFlowOverlay';
+import { useMandiVoiceFlow } from '../../components/voice/flows/useFindVoiceFlows';
+import {
+  MANDI_BANNER,
+  cropVisual,
+} from '../../components/mandi/cropVisuals';
+import CropColumns from '../../components/mandi/CropColumns';
+import TintedCard from '../../components/common/TintedCard';
+import { FilterPill } from '../../components/common/FilterControls';
 import { CROP_PHOTO_CREDITS } from '../../components/mandi/cropImages';
 import { MANDI_ROUTES } from '../../constants/mandiRoutes';
 import {
@@ -44,10 +54,7 @@ import {
   fetchMandiSummary,
 } from '../../redux/slices/mandiSlice';
 import {
-  formatPerKg,
-  formatQuintal,
   groupCrops,
-  scopeParams,
   searchCrops,
   summaryKey,
 } from '../../utils/mandiFormat';
@@ -74,11 +81,9 @@ export default function MandiHomeScreen({ navigation }) {
   const [category, setCategory] = useState('All');
   const [locationOpen, setLocationOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const voiceFlow = useMandiVoiceFlow(navigation);
 
-  const place = scopeParams(
-    location?.district ? 'district' : 'state',
-    location,
-  );
   const placeLabel = location?.state
     ? [location.district, location.state].filter(Boolean).join(', ')
     : t('mandiHome.allIndia');
@@ -100,16 +105,14 @@ export default function MandiHomeScreen({ navigation }) {
     (async () => {
       for (const crop of quickCrops) {
         if (cancelled) return;
-        await dispatch(fetchMandiSummary({ crop: crop.id, ...place }));
+        await dispatch(fetchMandiSummary({ crop: crop.id }));
       }
     })();
 
     return () => {
       cancelled = true;
     };
-    // place is rebuilt each render; its values are the real dependencies
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dispatch, quickCrops, place.state, place.district]);
+  }, [dispatch, quickCrops]);
 
   const openCrop = crop =>
     navigation.navigate(MANDI_ROUTES.CROP, {
@@ -139,7 +142,6 @@ export default function MandiHomeScreen({ navigation }) {
           onBack={() => navigation.goBack()}
           eyebrow={t('mandiHome.mandiBhav')}
           title={t('mandiHome.todaysCropPrices')}
-          subtitle={t('mandiHome.livePricesFromMandisNear')}
           right={
             <GlassButton
               onPress={() => navigation.navigate(MANDI_ROUTES.COMPARE)}
@@ -180,7 +182,12 @@ export default function MandiHomeScreen({ navigation }) {
             )}
           </View>
 
-          {/* QUICK PRICES */}
+          <VoiceActionButton
+            label={t('voiceFlow.button.mandi')}
+            onPress={() => setVoiceOpen(true)}
+          />
+
+          {/* QUICK PRICES: all-India average, whatever location is chosen */}
           {!typed && quickCrops.length > 0 && (
             <>
               <View style={styles.sectionRow}>
@@ -188,59 +195,30 @@ export default function MandiHomeScreen({ navigation }) {
                   {recentCrops.length ? t('mandiHome.yourCropsToday') : t('mandiHome.popularToday')}
                 </Text>
                 <Text style={styles.sectionHint} numberOfLines={1}>
-                  {location?.district || location?.state || t('mandiHome.allIndia')}
+                  {t('mandiHome.allIndia')}
                 </Text>
               </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.quickList}
-              >
-                {quickCrops.map(crop => {
-                  const entry =
-                    summaries[summaryKey({ crop: crop.id, ...place })] || {};
-                  const average = entry.summary?.averageModalPrice;
+              <TintedCard tone="green" style={styles.chartCard}>
+                <CropColumns
+                  items={quickCrops.slice(0, 5).map(crop => {
+                    const entry =
+                      summaries[summaryKey({ crop: crop.id })] || {};
 
-                  return (
-                    <TouchableOpacity
-                      key={crop.id}
-                      activeOpacity={0.9}
-                      style={styles.quickCard}
-                      onPress={() => openCrop(crop)}
-                    >
-                      <CropPhoto
-                        cropId={crop.id}
-                        category={crop.category}
-                        style={styles.quickPhoto}
-                      />
-                      <LinearGradient
-                        colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.78)']}
-                        style={styles.quickShade}
-                      />
-                      <View style={styles.quickInfo}>
-                        <Text style={styles.quickName} numberOfLines={1}>
-                          {tOpt(crop.name)}
-                        </Text>
-                        {!entry.status || entry.status === 'loading' ? (
-                          <View style={styles.skeleton} />
-                        ) : average ? (
-                          <>
-                            <Text style={styles.quickPrice}>
-                              {formatQuintal(average)}
-                              <Text style={styles.quickUnit}> {t('mandiHome.qtl')}</Text>
-                            </Text>
-                            <Text style={styles.quickKg}>
-                              {formatPerKg(average)}
-                            </Text>
-                          </>
-                        ) : (
-                          <Text style={styles.quickNone}>{t('mandiHome.noPriceToday')}</Text>
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+                    return {
+                      id: crop.id,
+                      name: tOpt(crop.name),
+                      category: crop.category,
+                      crop,
+                      value: entry.summary?.averageModalPrice ?? null,
+                      loading: !entry.status || entry.status === 'loading',
+                    };
+                  })}
+                  onPress={item => openCrop(item.crop)}
+                />
+                <Text style={styles.chartUnit}>
+                  {t('cropPrices.perQuintal')} · {t('mandiVisual.quintalNote')}
+                </Text>
+              </TintedCard>
             </>
           )}
 
@@ -282,23 +260,29 @@ export default function MandiHomeScreen({ navigation }) {
             >
               {categories.map(item => {
                 const selected = item === category;
+                const visual = cropVisual(item);
+                const Icon = item === 'All' ? LayoutGrid : visual.icon;
 
                 return (
-                  <TouchableOpacity
+                  <FilterPill
                     key={item}
-                    activeOpacity={0.85}
+                    label={tOpt(item)}
+                    selected={selected}
                     onPress={() => setCategory(item)}
-                    style={[styles.categoryChip, selected && styles.categoryOn]}
-                  >
-                    <Text
-                      style={[
-                        styles.categoryText,
-                        selected && styles.categoryTextOn,
-                      ]}
-                    >
-                      {tOpt(item)}
-                    </Text>
-                  </TouchableOpacity>
+                    leading={
+                      <Icon
+                        size={16}
+                        color={
+                          selected
+                            ? C.white
+                            : item === 'All'
+                            ? C.green
+                            : visual.color
+                        }
+                        strokeWidth={2.6}
+                      />
+                    }
+                  />
                 );
               })}
             </ScrollView>
@@ -385,6 +369,12 @@ export default function MandiHomeScreen({ navigation }) {
         </View>
       </ScrollView>
 
+      <VoiceFlowOverlay
+        visible={voiceOpen}
+        flow={voiceFlow}
+        onClose={() => setVoiceOpen(false)}
+      />
+
       <LocationSheet
         visible={locationOpen}
         onClose={() => setLocationOpen(false)}
@@ -434,6 +424,14 @@ export default function MandiHomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  chartCard: { marginTop: 0, paddingHorizontal: 9 },
+  chartUnit: {
+    marginTop: 10,
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: C.muted,
+    textAlign: 'center',
+  },
   container: { flex: 1, backgroundColor: C.bg },
   scrollContent: { paddingBottom: 40 },
   body: { paddingHorizontal: 16 },
@@ -508,62 +506,6 @@ const styles = StyleSheet.create({
     color: C.green,
   },
 
-  quickList: { gap: 12, paddingRight: 4, paddingBottom: 4 },
-  quickCard: {
-    width: 140,
-    height: 150,
-    borderRadius: 22,
-    overflow: 'hidden',
-    backgroundColor: C.white,
-    ...MARKET_SHADOW,
-  },
-  quickPhoto: { ...StyleSheet.absoluteFillObject, width: 140, height: 150 },
-  quickShade: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 110,
-  },
-  quickInfo: { position: 'absolute', left: 12, right: 12, bottom: 12 },
-  quickName: { color: C.white, fontSize: 14, fontWeight: '900' },
-  quickPrice: {
-    color: C.white,
-    fontSize: 20,
-    fontWeight: '900',
-    marginTop: 2,
-    letterSpacing: -0.4,
-  },
-  quickUnit: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.8)',
-  },
-  quickKg: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#0A3D20',
-    backgroundColor: '#BFF0D2',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  quickNone: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 11.5,
-    fontWeight: '700',
-    marginTop: 4,
-  },
-  skeleton: {
-    height: 18,
-    width: '70%',
-    borderRadius: 6,
-    backgroundColor: 'rgba(255,255,255,0.35)',
-    marginTop: 6,
-  },
 
   compareCta: {
     marginTop: 18,
@@ -598,17 +540,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   categoryList: { gap: 8, paddingBottom: 4 },
-  categoryChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: C.border,
-    backgroundColor: C.white,
-  },
-  categoryOn: { backgroundColor: C.green, borderColor: C.green },
-  categoryText: { fontSize: 12.5, fontWeight: '800', color: C.text },
-  categoryTextOn: { color: C.white },
   groupTitle: {
     fontSize: 14,
     fontWeight: '900',

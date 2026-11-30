@@ -23,6 +23,8 @@ import {
   CalendarClock,
   ChevronRight,
   Eye,
+  ShieldAlert,
+  Stethoscope,
   Handshake,
   MapPin,
   Package,
@@ -59,6 +61,7 @@ import {
   MARKET_SHADOW,
 } from '../../components/market/theme';
 import { MARKET_ROUTES } from '../../constants/marketRoutes';
+import { DOCTOR_ROUTES } from '../../constants/doctorRoutes';
 import {
   deleteMarketListing,
   fetchMarketListingById,
@@ -71,8 +74,13 @@ import {
   DEAL_STATUS_META,
   GRADE_LABELS,
   LISTING_STATUS_META,
+  ageLabel,
+  breedLabel,
   formatAmount,
   formatDate,
+  genderLabel,
+  milkLabel,
+  unitLabel,
   formatLocation,
   formatPricePerUnit,
   formatQuantity,
@@ -80,6 +88,7 @@ import {
   listingSubtitle,
   timeAgo,
 } from '../../utils/marketFormat';
+import { canBePregnant, hasMilk } from '../../utils/livestockData';
 import {useTranslation} from 'react-i18next';
 import i18n from 'i18next';
 
@@ -368,7 +377,7 @@ export default function MarketListingDetailsScreen({ navigation, route }) {
             <Text style={styles.price}>
               ₹{formatAmount(listing.pricePerUnit)}
             </Text>
-            <Text style={styles.priceUnit}>/ {listing.unit}</Text>
+            <Text style={styles.priceUnit}>/ {unitLabel(listing.unit)}</Text>
             <Text
               style={[styles.negotiable, !listing.isNegotiable && styles.fixed]}
             >
@@ -479,6 +488,59 @@ export default function MarketListingDetailsScreen({ navigation, route }) {
               </>
             )}
 
+            {listing.kind === 'LIVESTOCK' && (
+              <>
+                <InfoRow label={t('livestock.fields.breed')} value={breedLabel(listing.breed)} />
+                <InfoRow label={t('livestock.fields.gender')} value={genderLabel(listing.gender)} />
+                <InfoRow label={t('livestock.fields.age')} value={ageLabel(listing.ageMonths)} />
+                <InfoRow
+                  label={t('livestock.fields.weight')}
+                  value={
+                    listing.weightKg
+                      ? t('livestock.kg', { weight: listing.weightKg })
+                      : null
+                  }
+                />
+                {hasMilk(listing.category, listing.gender) && (
+                  <>
+                    <InfoRow
+                      label={t('livestock.fields.milk')}
+                      value={milkLabel(listing.milkYieldPerDay)}
+                    />
+                    <InfoRow
+                      label={t('livestock.fields.lactation')}
+                      value={listing.lactationNumber}
+                    />
+                  </>
+                )}
+                {canBePregnant(listing.category, listing.gender) && (
+                  <InfoRow
+                    label={t('livestock.fields.pregnant')}
+                    value={
+                      !listing.isPregnant
+                        ? t('livestock.no')
+                        : listing.pregnancyMonths
+                        ? t('livestock.pregnantMonths', {
+                            months: listing.pregnancyMonths,
+                          })
+                        : t('livestock.yes')
+                    }
+                  />
+                )}
+                {/* only the seller's word, so say whose claim it is */}
+                <InfoRow
+                  label={t('livestock.fields.vaccinated')}
+                  value={
+                    listing.isVaccinated
+                      ? t('livestock.yesAsPerSeller')
+                      : t('livestock.notStated')
+                  }
+                />
+                <InfoRow label={t('livestock.fields.earTag')} value={listing.earTagNumber} />
+                <InfoRow label={t('livestock.fields.health')} value={listing.healthNotes} />
+              </>
+            )}
+
             {listing.kind === 'PRODUCE' && (
               <>
                 <InfoRow label={t('marketListingDetails.variety')} value={listing.variety} />
@@ -576,7 +638,11 @@ export default function MarketListingDetailsScreen({ navigation, route }) {
                   colors={MARKET_GRADIENTS.green}
                   style={styles.avatar}
                 >
-                  <User size={22} color={C.white} />
+                  {seller.avatar ? (
+                    <Image source={{ uri: seller.avatar }} style={styles.avatarImage} />
+                  ) : (
+                    <User size={22} color={C.white} />
+                  )}
                 </LinearGradient>
                 <View style={styles.flex}>
                   <Text style={styles.cardLabel}>{t('marketListingDetails.soldBy')}</Text>
@@ -617,6 +683,24 @@ export default function MarketListingDetailsScreen({ navigation, route }) {
               </View>
             ))}
           </View>
+
+          {listing.kind === 'LIVESTOCK' && !isOwner && (
+            <>
+              <View style={styles.safetyCard}>
+                <ShieldAlert size={16} color="#725C19" />
+                <Text style={styles.safetyText}>
+                  {t('livestock.buyerSafety')}
+                </Text>
+              </View>
+              <MarketButton
+                variant="outline"
+                label={t('livestock.bookVet')}
+                icon={<Stethoscope size={17} color={C.green} />}
+                onPress={() => navigation.navigate(DOCTOR_ROUTES.HOME)}
+                style={styles.vetButton}
+              />
+            </>
+          )}
 
           {listing.kind === 'INPUTS' && (
             <View style={styles.safetyCard}>
@@ -944,7 +1028,9 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: '#EEF1EF', marginVertical: 12 },
 
   sellerCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatarImage: { width: '100%', height: '100%' },
   avatar: {
+    overflow: 'hidden',
     width: 50,
     height: 50,
     borderRadius: 17,
@@ -997,6 +1083,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
 
+  vetButton: { marginTop: 10 },
   safetyCard: {
     flexDirection: 'row',
     gap: 10,

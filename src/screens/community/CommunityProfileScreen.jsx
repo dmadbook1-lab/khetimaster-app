@@ -46,8 +46,8 @@ import {
   upsertCommunityPosts,
 } from '../../redux/slices/communitySlice';
 import { mergeAuthUser } from '../../redux/slices/authSlice';
-import { pickNurseryImages } from '../../utils/nurseryImagePicker';
-import { uploadCommunityAsset } from '../../utils/communityMedia';
+import { uploadProfilePhoto } from '../../utils/profilePhoto';
+import ProfilePhotoSheet from '../../components/profile/ProfilePhotoSheet';
 import { formatCount } from '../../utils/communityFormat';
 import {useTranslation} from 'react-i18next';
 import i18n from 'i18next';
@@ -109,9 +109,18 @@ export default function CommunityProfileScreen({ navigation, route }) {
   const [bioDraft, setBioDraft] = useState('');
   const [avatarDraft, setAvatarDraft] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [photoAsset, setPhotoAsset] = useState(null);
+  const [photoOptions, setPhotoOptions] = useState(false);
+  const me = useSelector(state => state.auth.user);
 
   const isMe = profile?.isMe ?? String(userId) === String(myId);
+
+  // my own photo may have been changed on another screen since this loaded
+  const shownProfile =
+    isMe && profile && me ? { ...profile, avatar: me.avatar || '' } : profile;
+
+  // the picture as the edit sheet would save it
+  const draftPhoto = photoAsset?.uri || avatarDraft;
 
   const loadProfile = useCallback(async () => {
     try {
@@ -216,40 +225,29 @@ export default function CommunityProfileScreen({ navigation, route }) {
 
   const openEdit = () => {
     setBioDraft(profile?.bio || '');
-    setAvatarDraft(profile?.avatar || '');
+    setAvatarDraft(shownProfile?.avatar || '');
+    setPhotoAsset(null);
+    setPhotoOptions(false);
     setEditing(true);
-  };
-
-  const changeAvatar = async () => {
-    try {
-      const [asset] = await pickNurseryImages({ selectionLimit: 1 });
-
-      if (!asset) return;
-
-      setUploadingAvatar(true);
-
-      const uploaded = await uploadCommunityAsset({
-        uri: asset.uri,
-        kind: 'image',
-        mimeType: asset.type || 'image/jpeg',
-        fileName: asset.fileName || `avatar-${Date.now()}.jpg`,
-      });
-
-      setAvatarDraft(uploaded.url);
-    } catch (err) {
-      Alert.alert(t('communityProfile.profilePhoto'), err.message);
-    } finally {
-      setUploadingAvatar(false);
-    }
   };
 
   const saveProfile = async () => {
     setSavingProfile(true);
 
     try {
+      // a newly chosen photo is uploaded only now, so cancelling the
+      // sheet leaves nothing behind
+      let avatar = avatarDraft;
+
+      if (photoAsset) {
+        avatar = await uploadProfilePhoto(photoAsset, me?.id || me?._id);
+        setAvatarDraft(avatar);
+        setPhotoAsset(null);
+      }
+
       const data = await updateCommunityProfileApi({
         bio: bioDraft,
-        avatar: avatarDraft,
+        avatar,
       });
 
       setProfile(prev => ({ ...prev, ...data.user }));
@@ -282,7 +280,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
       <View style={styles.identity}>
         <View style={styles.avatarFrame}>
           <Avatar
-            user={profile}
+            user={shownProfile}
             size={96}
             ring={profile?.stats?.reels > 0}
             onPress={
@@ -530,15 +528,28 @@ export default function CommunityProfileScreen({ navigation, route }) {
         <View style={styles.editBody}>
           <Text style={styles.editTitle}>{t('communityProfile.editProfile')}</Text>
 
-          <Pressable onPress={changeAvatar} style={styles.editAvatar}>
-            <Avatar user={{ ...profile, avatar: avatarDraft }} size={92} />
-            {uploadingAvatar ? (
-              <View style={styles.avatarLoading}>
-                <ActivityIndicator color="#FFFFFF" />
-              </View>
-            ) : null}
-            <Text style={styles.editAvatarText}>{t('communityProfile.changePhoto')}</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={savingProfile}
+            onPress={() => setPhotoOptions(true)}
+            style={styles.editAvatar}
+          >
+            <Avatar user={{ ...profile, avatar: draftPhoto }} size={92} />
+            <Text style={styles.editAvatarText}>
+              {t(draftPhoto ? 'profilePhoto.edit' : 'profilePhoto.add')}
+            </Text>
           </Pressable>
+          {/* inside the sheet so it opens above it on iOS too */}
+          <ProfilePhotoSheet
+            visible={photoOptions}
+            uri={draftPhoto || null}
+            onClose={() => setPhotoOptions(false)}
+            onPicked={setPhotoAsset}
+            onRemove={() => {
+              setPhotoAsset(null);
+              setAvatarDraft('');
+            }}
+          />
 
           <Text style={styles.fieldLabel}>{t('communityProfile.name')}</Text>
           <Text style={styles.readonlyField}>{profile.fullName}</Text>
@@ -557,10 +568,10 @@ export default function CommunityProfileScreen({ navigation, route }) {
 
           <Pressable
             onPress={saveProfile}
-            disabled={savingProfile || uploadingAvatar}
+            disabled={savingProfile}
             style={[
               styles.saveButton,
-              (savingProfile || uploadingAvatar) && styles.saveDisabled,
+              savingProfile && styles.saveDisabled,
             ]}
           >
             {savingProfile ? (
@@ -820,16 +831,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: 14,
-  },
-  avatarLoading: {
-    position: 'absolute',
-    top: 0,
-    width: 92,
-    height: 92,
-    borderRadius: 46,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   editAvatarText: {
     fontSize: rf(13.5),

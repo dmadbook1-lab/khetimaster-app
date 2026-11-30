@@ -3,6 +3,7 @@ import { MACHINERY_ROUTES } from './machineryRoutes';
 import { DOCTOR_ROUTES } from './doctorRoutes';
 import { NURSERY_ROUTES } from './nurseryRoutes';
 import { MARKET_ROUTES } from './marketRoutes';
+import { DAIRY_ROUTES } from './dairyRoutes';
 import { MANDI_ROUTES } from './mandiRoutes';
 import { GOV_ROUTES } from './govRoutes';
 
@@ -63,7 +64,25 @@ const SCREENS = {
     params: { listingId },
   }),
   market_sell: () => ({ route: MARKET_ROUTES.SELL }),
+  market_livestock: () => ({
+    route: MARKET_ROUTES.HOME,
+    params: { kind: 'LIVESTOCK' },
+  }),
+  market_sell_livestock: () => ({
+    route: MARKET_ROUTES.SELL,
+    params: { kind: 'LIVESTOCK' },
+  }),
   market_deals: () => ({ route: MARKET_ROUTES.DEALS }),
+  dairy: () => ({ route: DAIRY_ROUTES.HOME }),
+  dairy_product: ({ productId }) => ({
+    route: DAIRY_ROUTES.PRODUCT,
+    params: { productId },
+  }),
+  dairy_sell: () => ({ route: DAIRY_ROUTES.SELLER_DASHBOARD }),
+  dairy_orders: () => ({
+    route: DAIRY_ROUTES.ORDERS,
+    params: { role: 'buying' },
+  }),
   disease_detection: () => ({ route: 'DiseaseDetection' }),
   news: () => ({ route: 'AgricultureNews' }),
   gov_schemes: () => ({ route: GOV_ROUTES.GOVERNMENT_SCHEMES }),

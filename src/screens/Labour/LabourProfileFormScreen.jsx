@@ -434,7 +434,7 @@ function ProfileForm({ navigation }) {
                   </Field>
                   <View style={styles.row}>
                     <View style={styles.flexWide}>
-                      <Field label={t('labourProfileForm.gender')}>
+                      <Field label={t('labourProfileForm.gender')} highlight={false}>
                         <SelectChips
                           options={
                             meta.genders.length
@@ -510,7 +510,7 @@ function ProfileForm({ navigation }) {
                       </Field>
                     </View>
                     <View style={styles.flexWide}>
-                      <Field label={t('labourProfileForm.in')}>
+                      <Field label={t('labourProfileForm.in')} highlight={false}>
                         <SelectChips
                           options={
                             meta.experienceUnits.length

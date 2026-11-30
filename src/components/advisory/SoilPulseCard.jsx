@@ -7,6 +7,7 @@ import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
 import {Droplets, Thermometer, Waves} from 'lucide-react-native';
 
 import {COLORS} from './advisoryTheme';
+import TintedCard, {SectionIcon} from '../common/TintedCard';
 
 const toNumber = value => {
   const n = Number(value);
@@ -112,11 +113,9 @@ export default function SoilPulseCard({conditions, loading}) {
   }
 
   return (
-    <View style={styles.card}>
+    <TintedCard tone="amber">
       <View style={styles.header}>
-        <View style={styles.iconBox}>
-          <Waves size={18} color={COLORS.green} strokeWidth={2.3} />
-        </View>
+        <SectionIcon tone="amber" icon={Waves} />
 
         <View style={styles.headerText}>
           <Text style={styles.title}>{t('advisory.soil_pulse')}</Text>
@@ -166,33 +165,14 @@ export default function SoilPulseCard({conditions, loading}) {
           }
         />
       </View>
-    </View>
+    </TintedCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginTop: 14,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-
-  iconBox: {
-    width: 37,
-    height: 37,
-    borderRadius: 11,
-    backgroundColor: COLORS.mintSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
   },
 
   headerText: {

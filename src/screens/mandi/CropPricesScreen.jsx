@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -18,6 +24,7 @@ import {
   ChartColumn,
   GitCompareArrows,
   History,
+  IndianRupee,
   MapPin,
   Store,
   Trophy,
@@ -39,7 +46,6 @@ import {
 } from '../../components/market/MarketBits';
 import {
   MARKET_COLORS as C,
-  MARKET_SHADOW,
 } from '../../components/market/theme';
 import LocationSheet from '../../components/mandi/LocationSheet';
 import useMandiSetup from '../../components/mandi/useMandiSetup';
@@ -47,9 +53,13 @@ import MarketPriceRow from '../../components/mandi/MarketPriceRow';
 import CompareMarketsSheet from '../../components/mandi/CompareMarketsSheet';
 import { cropImage } from '../../components/mandi/cropImages';
 import {
-  WeekColumns,
+  EarningsCalculator,
+  PriceMeter,
+  WeekTrend,
   WhereToSellChart,
 } from '../../components/mandi/MandiCharts';
+import ListenButton from '../../components/mandi/ListenButton';
+import TintedCard, { SectionIcon } from '../../components/common/TintedCard';
 import { MANDI_ROUTES } from '../../constants/mandiRoutes';
 import {
   addRecentCrop,
@@ -59,7 +69,6 @@ import {
 import { formatDay, todayInIndiaKey } from '../../utils/indiaSchedule';
 import { timeAgo } from '../../utils/marketFormat';
 import {
-  bestGain,
   formatPerKg,
   formatQuintal,
   recordKey,
@@ -89,18 +98,16 @@ const SORT_OPTIONS = [
   } },
 ];
 
-function Section({ icon, title, subtitle, children }) {
+// a coloured card with a picture-style heading and as few words as possible
+function Section({ tone, icon, title, children }) {
   return (
-    <View style={styles.card}>
+    <TintedCard tone={tone}>
       <View style={styles.cardHead}>
-        <View style={styles.cardIcon}>{icon}</View>
-        <View style={styles.flex}>
-          <Text style={styles.cardTitle}>{title}</Text>
-          {!!subtitle && <Text style={styles.cardSubtitle}>{subtitle}</Text>}
-        </View>
+        <SectionIcon tone={tone} icon={icon} />
+        <Text style={styles.cardTitle}>{title}</Text>
       </View>
       {children}
-    </View>
+    </TintedCard>
   );
 }
 
@@ -228,8 +235,21 @@ export default function CropPricesScreen({ navigation, route }) {
 
   const summary = rates.summary;
   const average = summary?.averageModalPrice;
-  const gain = bestGain(summary);
-  const sellMarkets = topMarkets(rates.data, 5);
+  const highest = summary?.highestModal;
+  // the list is paged in the chosen order, so only "highest first" (or a
+  // list that fits one page) really holds the best-paying markets
+  const sellKey = `${cropId}|${place.state}|${place.district}`;
+  const sellRef = useRef({ key: sellKey, markets: [] });
+  if (sellRef.current.key !== sellKey) {
+    sellRef.current = { key: sellKey, markets: [] };
+  }
+  if (
+    rates.data.length &&
+    (sort === 'price_desc' || rates.total <= PAGE_SIZE)
+  ) {
+    sellRef.current.markets = topMarkets(rates.data, 5);
+  }
+  const sellMarkets = sellRef.current.markets;
   const hasData = rates.total > 0;
   const firstLoad = rates.loading && !rates.data.length;
   const bestKey =
@@ -269,44 +289,57 @@ export default function CropPricesScreen({ navigation, route }) {
         }
       >
         <View style={styles.priceCard}>
-          <Text style={styles.priceLabel}>
-            {rates.isToday
-              ? t('cropPrices.todaysAveragePrice')
-              : t('cropPrices.latestAveragePrice')}
-          </Text>
+          <View style={styles.priceHead}>
+            <Text style={styles.priceLabel}>
+              {rates.isToday
+                ? t('cropPrices.todaysAveragePrice')
+                : t('cropPrices.latestAveragePrice')}
+            </Text>
+            {!!average && !firstLoad && (
+              <ListenButton
+                text={[
+                  t('mandiVisual.spoken', {
+                    name,
+                    place: placeName,
+                    price: formatQuintal(average),
+                  }),
+                  highest?.market
+                    ? t('mandiVisual.spokenBest', {
+                        market: highest.market,
+                        price: formatQuintal(highest.modalPrice),
+                      })
+                    : '',
+                ].join(' ')}
+              />
+            )}
+          </View>
+
           {firstLoad ? (
             <ActivityIndicator color={C.green} style={styles.priceLoader} />
           ) : (
             <>
-              <View style={styles.priceRow}>
-                <Text style={styles.price}>{formatQuintal(average)}</Text>
-                <Text style={styles.priceUnit}>{t('cropPrices.perQuintal')}</Text>
-              </View>
+              <Text
+                style={styles.price}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatQuintal(average)}
+                <Text style={styles.priceUnit}>
+                  {' '}
+                  {t('cropPrices.perQuintal')}
+                </Text>
+              </Text>
               <View style={styles.priceSubRow}>
                 <Text style={styles.kgPill}>{formatPerKg(average)}</Text>
-                {!!summary?.markets && (
-                  <Text style={styles.marketsText}>
-                    {t('cropPrices.fromMarket', {markets: summary.markets, v2: summary.markets === 1 ? '' : 's'})}
-                  </Text>
-                )}
+                <Text style={styles.quintalNote}>
+                  {t('mandiVisual.quintalNote')}
+                </Text>
               </View>
-              {!!summary?.minPrice && !!summary?.maxPrice && (
-                <View style={styles.rangeRow}>
-                  <View style={styles.rangeBox}>
-                    <Text style={styles.rangeLabel}>{t('cropPrices.lowest')}</Text>
-                    <Text style={[styles.rangeValue, styles.redText]}>
-                      {formatQuintal(summary.minPrice)}
-                    </Text>
-                  </View>
-                  <View style={styles.rangeDivider} />
-                  <View style={styles.rangeBox}>
-                    <Text style={styles.rangeLabel}>{t('cropPrices.highest')}</Text>
-                    <Text style={[styles.rangeValue, styles.greenText]}>
-                      {formatQuintal(summary.maxPrice)}
-                    </Text>
-                  </View>
-                </View>
-              )}
+              <PriceMeter
+                min={summary?.minPrice}
+                average={average}
+                max={summary?.maxPrice}
+              />
             </>
           )}
         </View>
@@ -375,27 +408,22 @@ export default function CropPricesScreen({ navigation, route }) {
           />
         ) : (
           <>
+            {/* THIS WEEK */}
+            <Section
+              tone="green"
+              icon={ChartColumn}
+              title={t('mandiVisual.weekPrice')}
+            >
+              <WeekTrend points={weekPoints} />
+            </Section>
+
             {/* WHERE TO SELL */}
             {sellMarkets.length > 0 && (
               <Section
-                icon={<Trophy size={17} color={C.amber} />}
-                title={t('cropPrices.bestPlaceToSell')}
-                subtitle={t('cropPrices.mandisPayingTheMost')}
+                tone="amber"
+                icon={Trophy}
+                title={t('mandiVisual.sellWhere')}
               >
-                {!!gain?.amount && (
-                  <View style={styles.tip}>
-                    <Text style={styles.tipText}>
-                      <Text style={styles.bold}>
-                        {summary.highestModal.market}
-                      </Text>{' '}
-                      {t('cropPrices.pays')}{' '}
-                      <Text style={styles.bold}>
-                        {formatQuintal(gain.amount)}
-                      </Text>{' '}
-                      {t('cropPrices.morePerQuintalThanThe')}
-                    </Text>
-                  </View>
-                )}
                 <WhereToSellChart
                   markets={sellMarkets}
                   homeDistrict={
@@ -405,17 +433,20 @@ export default function CropPricesScreen({ navigation, route }) {
               </Section>
             )}
 
-            {/* THIS WEEK */}
-            <Section
-              icon={<ChartColumn size={17} color={C.green} />}
-              title={t('cropPrices.priceThisWeek')}
-              subtitle={t('cropPrices.averagePricePerQuintalIn', {placeName})}
-            >
-              <WeekColumns points={weekPoints} />
-              <Text style={styles.weekNote}>
-                {t('cropPrices.meansNoMandiSoldThat', {name})}
-              </Text>
-            </Section>
+            {/* EARNINGS */}
+            {!!highest && highest.modalPrice > average && (
+              <Section
+                tone="blue"
+                icon={IndianRupee}
+                title={t('mandiVisual.earnTitle')}
+              >
+                <EarningsCalculator
+                  best={highest.modalPrice}
+                  bestMarket={highest.market}
+                  average={average}
+                />
+              </Section>
+            )}
 
             {/* AI GURU */}
             <TouchableOpacity
@@ -489,6 +520,7 @@ export default function CropPricesScreen({ navigation, route }) {
             <MarketPriceRow
               record={item}
               average={average}
+              top={highest?.modalPrice}
               best={recordKey(item) === bestKey}
               selectMode={selectMode}
               selected={selectedKeys.has(recordKey(item))}
@@ -560,66 +592,61 @@ export default function CropPricesScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  priceCard: {
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 22,
+    backgroundColor: C.white,
+    elevation: 5,
+  },
+  priceHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  priceLabel: { flex: 1, fontSize: 13, fontWeight: '900', color: C.muted },
+  price: {
+    marginTop: 4,
+    fontSize: 42,
+    fontWeight: '900',
+    color: C.dark,
+    letterSpacing: -1,
+  },
+  priceUnit: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: C.muted,
+    letterSpacing: 0,
+  },
+  priceSubRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 4,
+  },
+  kgPill: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: C.white,
+    backgroundColor: C.green,
+    paddingHorizontal: 13,
+    paddingVertical: 5,
+    borderRadius: 13,
+    overflow: 'hidden',
+  },
+  quintalNote: { fontSize: 11.5, fontWeight: '800', color: C.muted },
+  cardHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+  cardTitle: { flex: 1, fontSize: 18, fontWeight: '900', color: C.dark },
   container: { flex: 1, backgroundColor: C.bg },
   listContent: { paddingBottom: 40 },
   listContentSelect: { paddingBottom: 120 },
   body: { paddingHorizontal: 16 },
   item: { paddingHorizontal: 16 },
   flex: { flex: 1 },
-  bold: { fontWeight: '900' },
-  greenText: { color: C.green },
-  redText: { color: C.red },
 
-  priceCard: {
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: C.white,
-  },
-  priceLabel: { fontSize: 12, fontWeight: '800', color: C.muted },
   priceLoader: { alignSelf: 'flex-start', marginVertical: 14 },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-    marginTop: 2,
-  },
-  price: {
-    fontSize: 34,
-    fontWeight: '900',
-    color: C.dark,
-    letterSpacing: -1,
-  },
-  priceUnit: { fontSize: 13, fontWeight: '700', color: C.muted },
-  priceSubRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  kgPill: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: C.greenDeep,
-    backgroundColor: C.mint,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  marketsText: { fontSize: 12, fontWeight: '700', color: C.muted },
-  rangeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#EEF2EF',
-  },
-  rangeBox: { flex: 1, alignItems: 'center' },
-  rangeDivider: { width: 1, height: 30, backgroundColor: '#E6EBE8' },
-  rangeLabel: { fontSize: 11, fontWeight: '800', color: C.muted },
-  rangeValue: { fontSize: 17, fontWeight: '900', marginTop: 2 },
 
   scope: { marginTop: 16 },
   dateRow: {
@@ -643,46 +670,6 @@ const styles = StyleSheet.create({
   noticeTextAmber: { color: '#8A5A00' },
   noticeTextRed: { color: C.red },
 
-  card: {
-    backgroundColor: C.white,
-    borderRadius: 22,
-    padding: 16,
-    marginTop: 14,
-    ...MARKET_SHADOW,
-  },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
-  },
-  cardIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: C.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: { fontSize: 16.5, fontWeight: '900', color: C.dark },
-  cardSubtitle: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: C.muted,
-    marginTop: 1,
-  },
-  tip: {
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: C.lightAmber,
-    marginBottom: 4,
-  },
-  tipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#6B4A00',
-    lineHeight: 19,
-  },
   aiGuru: {
     marginTop: 14,
     height: 46,
@@ -697,12 +684,6 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '900',
     color: C.white,
-  },
-  weekNote: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: C.muted,
-    marginTop: 10,
   },
 
   listHead: {

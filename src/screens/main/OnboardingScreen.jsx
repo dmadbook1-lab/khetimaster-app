@@ -1,46 +1,43 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useState} from 'react';
 import {
-  Dimensions,
   Image,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {hasChosenLanguage} from '../../utils/languageUtils';
 
-const {height} = Dimensions.get('window');
+const HERO = require('../../assets/images/onboard2.png');
+const HERO_RATIO = 1379 / 1141; // height / width of onboard2.png
+
 const GREEN = '#159447';
 const DARK = '#1F2937';
 const GRAY = '#6B7280';
-const featureCards = [
-  {icon: '✦', key: 'advice'},
-  {icon: '☁', key: 'weather'},
-  {icon: '🌱', key: 'care'},
-  {icon: '⏱', key: 'always'},
-];
+
+// Large system font sizes must never push the layout past the screen height.
+// Cap the scaling, and let the title/description shrink to fit their lines.
+const MAX_SCALE = 1.25;
 
 const OnboardingScreen = ({navigation}) => {
   const {t} = useTranslation();
-  const featureScrollRef = useRef(null);
-  const featureIndex = useRef(0);
+  const insets = useSafeAreaInsets();
+  const {width, height} = useWindowDimensions();
+  const [hero, setHero] = useState({w: 0, h: 0});
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      featureIndex.current = (featureIndex.current + 1) % featureCards.length;
-      featureScrollRef.current?.scrollTo({
-        x: featureIndex.current * 172,
-        animated: true,
-      });
-    }, 2600);
+  const compact = height < 700;
+  const tiny = height < 600;
 
-    return () => clearInterval(timer);
-  }, []);
+  // "Cover" the hero area with the image, anchored to the bottom so the
+  // image's white wave flows straight into the white content panel.
+  const scale = Math.max(hero.w / 1141, hero.h / 1379, width / 1141);
+  const imgW = 1141 * scale;
+  const imgH = imgW * HERO_RATIO;
 
   // Like CropGen, a language is always picked before the first login
   const goToLogin = async () => {
@@ -52,191 +49,203 @@ const OnboardingScreen = ({navigation}) => {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F7FFF9" />
-      <View style={styles.container}>
-      <View style={styles.bgCircleOne} />
-      <View style={styles.bgCircleTwo} />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}>
-        <View style={styles.heroSection}>
-          <View style={styles.imageCard}>
-            <LinearGradient
-              colors={['#F4FFF8', '#E9FFF1']}
-              start={{x: 0, y: 0}}
-              end={{x: 1, y: 1}}
-              style={styles.imageGradient}
-            />
-            <Image
-              source={require('../../assets/images/onboard2.png')}
-              style={styles.image}
-              resizeMode="contain"
-            />
-            <View style={styles.topTag}>
-              <Text style={styles.topTagText}>{t('onboarding.ai_assistant')}</Text>
-            </View>
-            <View style={styles.floatingBadge}>
-              <View style={styles.badgeDot} />
-              <Text style={styles.floatingBadgeText}>{t('onboarding.smart_support')}</Text>
-            </View>
-          </View>
+    <View style={styles.container}>
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="transparent"
+        translucent
+      />
+
+      <View
+        style={styles.hero}
+        onLayout={e => {
+          const {width: w, height: h} = e.nativeEvent.layout;
+          if (w !== hero.w || h !== hero.h) {
+            setHero({w, h});
+          }
+        }}>
+        {hero.h > 0 && (
+          <Image
+            source={HERO}
+            resizeMode="cover"
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              left: (hero.w - imgW) / 2,
+              width: imgW,
+              height: imgH,
+            }}
+          />
+        )}
+      </View>
+
+      <View
+        style={[
+          styles.panel,
+          {
+            paddingBottom: Math.max(insets.bottom, 12) + (compact ? 8 : 16),
+            paddingHorizontal: width < 360 ? 20 : 24,
+          },
+        ]}>
+        <View style={[styles.label, compact && styles.labelCompact]}>
+          <View style={styles.labelDot} />
+          <Text
+            style={styles.labelText}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.15}>
+            {t('onboarding.label')}
+          </Text>
         </View>
 
-        <View style={styles.bottomCard}>
-          <View style={styles.label}>
-            <Text style={styles.labelText}>{t('onboarding.label')}</Text>
-          </View>
-          <Text style={styles.title}>
-            {t('onboarding.title_line1')}
-            {'\n'}
-            <Text style={styles.highlight}>{t('onboarding.title_line2')}</Text>
-          </Text>
-          <Text style={styles.description}>
-            {t('onboarding.description')}
-          </Text>
-          <ScrollView
-            ref={featureScrollRef}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.featureRow}>
-            {featureCards.map(card => (
-              <View key={card.key} style={styles.featureCard}>
-                <Text style={styles.featureIcon}>{card.icon}</Text>
-                <View>
-                  <Text style={styles.featureTitle}>
-                    {t(`onboarding.feature_${card.key}_title`)}
-                  </Text>
-                  <Text style={styles.featureText}>
-                    {t(`onboarding.feature_${card.key}_text`)}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </ScrollView>
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => navigation.replace('language', {redirectTo: 'Login'})}>
-            <LinearGradient
-              colors={['#118A3B', '#2AD56D']}
-              start={{x: 0, y: 0}}
-              end={{x: 1, y: 0}}
-              style={styles.button}>
-              <Text style={styles.buttonText}>{t('onboarding.get_started')}</Text>
-              <View style={styles.arrowWrap}>
-                <Text style={styles.arrow}>→</Text>
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={goToLogin}>
-            <Text style={styles.loginText}>
-              {t('onboarding.have_account')}{' '}
-              <Text style={styles.loginGreen}>{t('onboarding.login')}</Text>
+        <Text
+          style={[styles.title, compact && styles.titleCompact, tiny && styles.titleTiny]}
+          numberOfLines={2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          maxFontSizeMultiplier={MAX_SCALE}>
+          {t('onboarding.title_line1')}{' '}
+          <Text style={styles.highlight}>{t('onboarding.title_line2')}</Text>
+        </Text>
+
+        <Text
+          style={[styles.description, compact && styles.descriptionCompact]}
+          numberOfLines={tiny ? 2 : 3}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          maxFontSizeMultiplier={MAX_SCALE}>
+          {t('onboarding.description')}
+        </Text>
+
+        <TouchableOpacity
+          activeOpacity={0.88}
+          style={[styles.buttonWrap, compact && styles.buttonWrapCompact]}
+          onPress={() => navigation.replace('language', {redirectTo: 'Login'})}>
+          <LinearGradient
+            colors={['#118A3B', '#2AD56D']}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 0}}
+            style={[styles.button, compact && styles.buttonCompact]}>
+            <Text
+              style={styles.buttonText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.2}>
+              {t('onboarding.get_started')}
             </Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
+            <View style={styles.arrowWrap}>
+              <Text style={styles.arrow} allowFontScaling={false}>
+                →
+              </Text>
+            </View>
+          </LinearGradient>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={goToLogin}
+          hitSlop={{top: 8, bottom: 8, left: 16, right: 16}}>
+          <Text
+            style={[styles.loginText, compact && styles.loginTextCompact]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}>
+            {t('onboarding.have_account')}{' '}
+            <Text style={styles.loginGreen}>{t('onboarding.login')}</Text>
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
-  </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: {flex: 1, backgroundColor: '#F7FFF9'},
-  container: {flex: 1, backgroundColor: '#F7FFF9'},
-  scrollContent: {paddingBottom: 24},
-  bgCircleOne: {
-    position: 'absolute', top: -60, left: -40, width: 170, height: 170,
-    borderRadius: 85, backgroundColor: 'rgba(42, 213, 109, 0.10)',
-  },
-  bgCircleTwo: {
-    position: 'absolute', top: 90, right: -45, width: 130, height: 130,
-    borderRadius: 65, backgroundColor: 'rgba(21, 148, 71, 0.07)',
-  },
-  heroSection: {paddingHorizontal: 20, paddingTop: 10},
-  imageCard: {
-    height: height * 0.43, maxHeight: 360, borderRadius: 32, overflow: 'hidden',
-    backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center',
-    shadowColor: '#0B5D2A', shadowOpacity: 0.08, shadowRadius: 18,
-    shadowOffset: {width: 0, height: 10}, elevation: 6,
-  },
-  imageGradient: {...StyleSheet.absoluteFillObject},
-  image: {width: '88%', height: '88%'},
-  topTag: {
-    position: 'absolute', top: 16, right: 16,
-    backgroundColor: 'rgba(21, 148, 71, 0.12)', paddingHorizontal: 12,
-    paddingVertical: 8, borderRadius: 18,
-  },
-  topTagText: {color: GREEN, fontSize: 12, fontWeight: '800'},
-  floatingBadge: {
-    position: 'absolute', left: 16, bottom: 16, flexDirection: 'row',
-    alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.95)',
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18,
-    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 10,
-    shadowOffset: {width: 0, height: 4}, elevation: 3,
-  },
-  badgeDot: {
-    width: 10, height: 10, borderRadius: 5, backgroundColor: '#2AD56D', marginRight: 8,
-  },
-  floatingBadgeText: {color: DARK, fontSize: 13, fontWeight: '700'},
-  bottomCard: {
-    marginTop: -24, backgroundColor: '#FFFFFF', borderTopLeftRadius: 34,
-    borderTopRightRadius: 34, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 24,
-  },
-  label: {
-    alignSelf: 'center', backgroundColor: '#EAFBF0', paddingHorizontal: 14,
-    paddingVertical: 8, borderRadius: 20, marginBottom: 16,
-  },
-  labelText: {color: GREEN, fontSize: 12, fontWeight: '800', letterSpacing: 0.8},
-  title: {fontSize: 31, lineHeight: 39, fontWeight: '900', color: DARK, textAlign: 'center'},
-  highlight: {color: GREEN},
-  description: {
-    marginTop: 14, fontSize: 16, lineHeight: 25, color: GRAY,
-    textAlign: 'center', paddingHorizontal: 4,
-  },
-  featureRow: {paddingTop: 22, paddingBottom: 2, paddingRight: 12},
-  featureCard: {
-    width: 160,
-    minHeight: 76,
-    marginRight: 12,
-    padding: 12,
-    borderRadius: 16,
-    backgroundColor: '#F5FBF6',
-    borderWidth: 1,
-    borderColor: '#DDEFE1',
-    flexDirection: 'row',
+  container: {flex: 1, backgroundColor: '#FFFFFF', overflow: 'hidden'},
+
+  // Takes all space the panel doesn't need; shrinks first on small screens
+  // or with large fonts, so the screen never needs to scroll.
+  hero: {flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#DCEFFB'},
+
+  panel: {
+    flexShrink: 0,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
   },
-  featureIcon: {
-    width: 32,
-    height: 32,
-    marginRight: 9,
-    borderRadius: 16,
-    backgroundColor: '#DDF4E3',
-    color: GREEN,
+
+  label: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EAFBF0',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginBottom: 12,
+  },
+  labelCompact: {marginBottom: 8, paddingVertical: 5},
+  labelDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#2AD56D',
+    marginRight: 6,
+  },
+  labelText: {color: GREEN, fontSize: 11, fontWeight: '800', letterSpacing: 0.8},
+
+  title: {
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '900',
+    color: DARK,
     textAlign: 'center',
-    textAlignVertical: 'center',
-    fontSize: 17,
   },
-  featureTitle: {color: DARK, fontSize: 11, fontWeight: '800'},
-  featureText: {marginTop: 3, color: GRAY, fontSize: 9.5},
+  titleCompact: {fontSize: 26, lineHeight: 32},
+  titleTiny: {fontSize: 23, lineHeight: 28},
+  highlight: {color: GREEN},
+
+  description: {
+    marginTop: 10,
+    fontSize: 15,
+    lineHeight: 22,
+    color: GRAY,
+    textAlign: 'center',
+  },
+  descriptionCompact: {marginTop: 6, fontSize: 14, lineHeight: 20},
+
+  buttonWrap: {alignSelf: 'stretch', marginTop: 24},
+  buttonWrapCompact: {marginTop: 16},
   button: {
-    marginTop: 42,
-    height: 58, borderRadius: 18, flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'center', shadowColor: GREEN, shadowOpacity: 0.24,
-    shadowRadius: 16, shadowOffset: {width: 0, height: 8}, elevation: 6,
+    height: 56,
+    borderRadius: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    shadowColor: GREEN,
+    shadowOpacity: 0.24,
+    shadowRadius: 16,
+    shadowOffset: {width: 0, height: 8},
+    elevation: 6,
   },
-  buttonText: {color: '#FFFFFF', fontSize: 17, fontWeight: '800'},
+  buttonCompact: {height: 50, borderRadius: 16},
+  buttonText: {color: '#FFFFFF', fontSize: 17, fontWeight: '800', flexShrink: 1},
   arrowWrap: {
-    marginLeft: 10, width: 28, height: 28, borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center',
+    marginLeft: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   arrow: {color: '#FFFFFF', fontSize: 18, fontWeight: '700', marginTop: -1},
+
   loginText: {
-    marginTop: 18, textAlign: 'center', color: '#94A3B8', fontSize: 14, fontWeight: '500',
+    marginTop: 16,
+    textAlign: 'center',
+    color: '#94A3B8',
+    fontSize: 14,
+    fontWeight: '500',
   },
+  loginTextCompact: {marginTop: 12},
   loginGreen: {color: GREEN, fontWeight: '800'},
 });
 

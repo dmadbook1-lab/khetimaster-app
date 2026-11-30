@@ -84,7 +84,10 @@ import {
 |   }],
 |   summary: (answers) => string,
 |   noConfirm?: true,                 // submit right after the last answer
-|   submit: async (answers) => ({ ok, message, onDone?, doneLabel? }),
+|   confirm?: { yes, no, question, busy }, // wording when not a booking
+|   submit: async (answers) =>
+|     ({ ok, message, onDone?, doneLabel?, onDismiss? }),
+|     // onDismiss: the result was closed without using the done button
 | }
 |
 | Render it last inside a screen whose SafeAreaView pads the top edge.
@@ -772,14 +775,22 @@ export default function VoiceFlowOverlay({ visible, flow, onClose }) {
         setQuestion(summary);
         setHeard('');
         setChips([
-          { value: true, label: vt('voiceFlow.yes_book') },
-          { value: false, label: vt('voiceFlow.no_change') },
+          {
+            value: true,
+            label: current.confirm?.yes || vt('voiceFlow.yes_book'),
+          },
+          {
+            value: false,
+            label: current.confirm?.no || vt('voiceFlow.no_change'),
+          },
         ]);
         setStepPosition({ index: steps.length, total: steps.length });
 
         setStatus(STATUS.SPEAKING);
         await speak(
-          `${carry} ${summary} ${vt('voiceFlow.confirm_question')}`,
+          `${carry} ${summary} ${
+            current.confirm?.question || vt('voiceFlow.confirm_question')
+          }`,
         );
         carry = '';
         if (!alive(token)) return;
@@ -833,7 +844,7 @@ export default function VoiceFlowOverlay({ visible, flow, onClose }) {
 
       setStatus(STATUS.THINKING);
       setChips([]);
-      setQuestion(vt('voiceFlow.booking'));
+      setQuestion(current.confirm?.busy || vt('voiceFlow.booking'));
 
       let outcome;
       try {
@@ -863,6 +874,7 @@ export default function VoiceFlowOverlay({ visible, flow, onClose }) {
   /* CLOSE */
 
   const close = useCallback(() => {
+    const onDismiss = result?.ok ? result.onDismiss : null;
     runRef.current += 1;
     stopSpeaking();
     speakRef.current?.();
@@ -872,8 +884,11 @@ export default function VoiceFlowOverlay({ visible, flow, onClose }) {
       duration: 200,
       easing: Easing.in(Easing.quad),
       useNativeDriver: true,
-    }).start(() => onClose?.());
-  }, [appear, onClose, settle]);
+    }).start(() => {
+      onClose?.();
+      onDismiss?.();
+    });
+  }, [appear, onClose, result, settle]);
 
   closeRef.current = close;
 

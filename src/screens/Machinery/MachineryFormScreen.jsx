@@ -531,7 +531,7 @@ export default function MachineryFormScreen({ navigation, route }) {
                       </Field>
                     </View>
                     <View style={styles.flexWide}>
-                      <Field label={t('machineryForm.unit')}>
+                      <Field label={t('machineryForm.unit')} highlight={false}>
                         <SelectChips
                           options={
                             meta.enginePowerUnits.length

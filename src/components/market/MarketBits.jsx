@@ -9,6 +9,9 @@ import {
 } from 'react-native';
 
 import {MARKET_COLORS as C} from './theme';
+import LinearGradient from 'react-native-linear-gradient';
+import ChoiceChip from '../common/ChoiceChip';
+import { FilterPill } from '../common/FilterControls';
 
 /*
 |--------------------------------------------------------------------------
@@ -38,21 +41,17 @@ export function StatusPill({meta, style}) {
 */
 
 export function ChipRow({options, value, onChange, scroll = true, style}) {
-  const chips = options.map(option => {
-    const selected = option.key === value;
-
-    return (
-      <TouchableOpacity
-        key={option.key}
-        activeOpacity={0.8}
-        style={[styles.chip, selected && styles.chipSelected]}
-        onPress={() => onChange(option.key)}>
-        <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-          {option.label}
-        </Text>
-      </TouchableOpacity>
-    );
-  });
+  // wrapped chips are form answers; a scrolling row is a filter
+  const Chip = scroll ? FilterPill : ChoiceChip;
+  const chips = options.map(option => (
+    <Chip
+      key={option.key}
+      accent={C.green}
+      label={option.label}
+      selected={option.key === value}
+      onPress={() => onChange(option.key)}
+    />
+  ));
 
   if (!scroll) {
     return <View style={[styles.chipWrap, style]}>{chips}</View>;
@@ -86,6 +85,12 @@ export function SegmentTabs({options, value, onChange}) {
             activeOpacity={0.85}
             style={[styles.segmentItem, selected && styles.segmentSelected]}
             onPress={() => onChange(option.key)}>
+            {selected && (
+              <LinearGradient
+                colors={[C.green, C.greenDeep]}
+                style={[StyleSheet.absoluteFill, styles.segmentFill]}
+              />
+            )}
             <Text
               style={[
                 styles.segmentText,
@@ -209,41 +214,33 @@ const styles = StyleSheet.create({
 
   chipList: {gap: 8, paddingVertical: 2},
   chipWrap: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: C.border,
-    backgroundColor: C.white,
-  },
-  chipSelected: {backgroundColor: C.green, borderColor: C.green},
-  chipText: {fontSize: 12, color: C.text, fontWeight: '700'},
-  chipTextSelected: {color: C.white, fontWeight: '800'},
 
   segment: {
     flexDirection: 'row',
-    backgroundColor: '#E8EEEA',
-    borderRadius: 16,
+    backgroundColor: C.mint,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: `${C.green}33`,
     padding: 4,
+    gap: 4,
   },
   segmentItem: {
     flex: 1,
-    height: 38,
-    borderRadius: 11,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderRadius: 14,
+    overflow: 'hidden',
   },
-  segmentSelected: {
-    backgroundColor: C.white,
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: {width: 0, height: 2},
-    elevation: 2,
+  segmentSelected: { backgroundColor: C.greenDeep, elevation: 3 },
+  segmentText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: C.greenDeep,
+    textAlign: 'center',
   },
-  segmentText: {fontSize: 12.5, fontWeight: '800', color: C.muted},
-  segmentTextSelected: {color: C.green},
+  segmentTextSelected: { color: C.white, fontWeight: '900' },
 
   empty: {alignItems: 'center', paddingVertical: 50, paddingHorizontal: 30},
   emptyIcon: {
@@ -315,4 +312,5 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'right',
   },
+  segmentFill: { borderRadius: 14 },
 });

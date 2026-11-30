@@ -15,12 +15,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { selectProfileCompleted } from '../../redux/slices/authSlice';
+import { EditableProfilePhoto } from '../../components/profile/ProfilePhotoSheet';
+import useProfilePhoto from '../../components/profile/useProfilePhoto';
 import useAccountSummary from '../../common/useAccountSummary';
 import { getLanguageLabel } from '../../utils/languageUtils';
 import { COMMUNITY_ROUTES } from '../../constants/communityRoutes';
 import { SOIL_ROUTES } from '../../constants/soilRoutes';
 import { DOCTOR_ROUTES } from '../../constants/doctorRoutes';
 import { MARKET_ROUTES } from '../../constants/marketRoutes';
+import { DAIRY_ROUTES } from '../../constants/dairyRoutes';
 import {
   APP_VERSION,
   SUPPORT_EMAIL,
@@ -51,6 +54,7 @@ import {
   Clapperboard,
   Stethoscope,
   Handshake,
+  Milk,
   LifeBuoy,
   Mail,
   Phone,
@@ -100,12 +104,12 @@ export default function SidebarScreen({ navigation }) {
     refreshing,
   } = useAccountSummary();
 
+  const photo = useProfilePhoto();
   const userName = user?.fullName || user?.name || t('common.farmer');
   const userLocation =
     [user?.village, user?.taluka, user?.district, user?.state]
       .filter(Boolean)
       .join(', ') || t('sidebar.add_village');
-  const profileImage = user?.profileImage || user?.profilePicture;
   const displayedCrops = crops.length > 0 ? crops.slice(0, 2) : [t('common.no_crops')];
 
   const FARM_MENU = [
@@ -208,6 +212,14 @@ export default function SidebarScreen({ navigation }) {
       iconBackground: '#F3EEFF',
       route: MARKET_ROUTES.DEALS,
       ...countBadge(t('common.open_count', { n: activeDeals }), activeDeals),
+    },
+    {
+      id: 'dairy',
+      title: t('menu.dairy_orders'),
+      Icon: Milk,
+      iconColor: '#0369A1',
+      iconBackground: '#E0F2FE',
+      route: DAIRY_ROUTES.ORDERS,
     },
     {
       id: 'drone',
@@ -350,21 +362,17 @@ export default function SidebarScreen({ navigation }) {
           <View style={styles.profileDecorCircleTwo} />
 
           <View style={styles.profileTopRow}>
-            <View style={styles.profileImageWrapper}>
-              <Image
-                source={
-                  profileImage
-                    ? {
-                        uri: profileImage,
-                      }
-                    : require('../../assets/images/farmerr.jpg')
-                }
-                style={styles.profileImage}
-                resizeMode="cover"
-              />
-
+            <EditableProfilePhoto
+              uri={photo.uri}
+              busy={photo.busy}
+              onPicked={photo.change}
+              onRemove={photo.remove}
+              frameStyle={styles.profileImageWrapper}
+              imageStyle={styles.profileImage}
+              badgeAtTop
+            >
               <View style={styles.onlineDot} />
-            </View>
+            </EditableProfilePhoto>
 
             <View style={styles.profileDetails}>
               <Text numberOfLines={1} style={styles.profileName}>

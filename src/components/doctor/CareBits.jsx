@@ -12,6 +12,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CARE as C, CARE_SHADOW } from './careTheme';
 
+import ChoiceChip from '../common/ChoiceChip';
+import FieldBanner, { markRequired } from '../common/FieldBanner';
+
 /*
 |--------------------------------------------------------------------------
 | BUTTON
@@ -135,6 +138,19 @@ export function CareChips({
   const chips = items.map(item => {
     const selected = isSelected(item.key);
 
+    // wrapped chips are form answers; scrolling rows are list filters
+    if (!scroll) {
+      return (
+        <ChoiceChip
+          key={item.key}
+          accent={C.teal}
+          label={item.label}
+          selected={selected}
+          onPress={() => toggle(item.key)}
+        />
+      );
+    }
+
     return (
       <TouchableOpacity
         key={item.key}
@@ -250,9 +266,25 @@ export function CareInfoRow({ label, value }) {
 */
 
 export function CareField({ label, hint, error, children }) {
+  // chip questions get a highlighted heading, typed fields a plain label
+  const child = React.isValidElement(children) ? children : null;
+  const kind =
+    child?.type === CareChips && !child.props.scroll
+      ? child.props.multiple
+        ? 'multi'
+        : 'single'
+      : null;
+
   return (
-    <View style={styles.field}>
-      {!!label && <Text style={styles.label}>{label}</Text>}
+    <View style={!kind && styles.field}>
+      {!!label &&
+        (kind ? (
+          <FieldBanner label={label} kind={kind} accent={C.teal} />
+        ) : (
+          <Text style={styles.label}>
+            {markRequired(label)}
+          </Text>
+        ))}
       {children}
       {!!(error || hint) && (
         <Text style={[styles.hint, !!error && styles.hintError]}>

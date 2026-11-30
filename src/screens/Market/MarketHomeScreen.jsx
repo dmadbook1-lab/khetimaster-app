@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Dimensions,
   FlatList,
-  Image,
   RefreshControl,
   StyleSheet,
   Text,
@@ -12,10 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
 import {
-  ArrowRight,
-  ArrowUpDown,
   Bookmark,
   Handshake,
   LayoutGrid,
@@ -44,7 +40,6 @@ import useMarketMeta from '../../components/market/useMarketMeta';
 import { KIND_META, KIND_ORDER } from '../../components/market/kinds';
 import {
   MARKET_COLORS as C,
-  MARKET_SHADOW,
   MARKET_SHADOW_STRONG,
 } from '../../components/market/theme';
 import { MARKET_ROUTES } from '../../constants/marketRoutes';
@@ -54,9 +49,12 @@ import {
 } from '../../redux/slices/marketSlice';
 import {useTranslation} from 'react-i18next';
 import i18n from 'i18next';
+import HubCard from '../../components/common/HubCard';
 import VoiceActionButton from '../../components/voice/VoiceActionButton';
 import VoiceFlowOverlay from '../../components/voice/VoiceFlowOverlay';
 import { useMarketVoiceFlow } from '../../components/voice/flows/useFindVoiceFlows';
+import { SortButton, ToggleChip } from '../../components/common/FilterControls';
+import KindCard from '../../components/market/KindCard';
 
 const { width } = Dimensions.get('window');
 const GUTTER = 16;
@@ -88,65 +86,7 @@ const TRUST_POINTS = [
   } },
 ];
 
-function ToggleChip({ label, active, onPress }) {
-  return (
-    <TouchableOpacity
-      activeOpacity={0.8}
-      onPress={onPress}
-      style={[styles.toggleChip, active && styles.toggleChipActive]}
-    >
-      <Text style={[styles.toggleText, active && styles.toggleTextActive]}>
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
-}
-
-function KindTile({
-  label,
-  tagline,
-  image,
-  imageMode,
-  color,
-  bg,
-  selected,
-  onPress,
-  icon,
-}) {
-  return (
-    <TouchableOpacity
-      activeOpacity={0.88}
-      onPress={onPress}
-      style={[
-        styles.kindTile,
-        selected && { borderColor: color, backgroundColor: bg },
-      ]}
-    >
-      <View style={[styles.kindImageBox, { backgroundColor: bg }]}>
-        {image ? (
-          <Image
-            source={image}
-            style={[
-              styles.kindImage,
-              imageMode === 'contain' && styles.kindImageContain,
-            ]}
-            resizeMode={imageMode}
-          />
-        ) : (
-          icon
-        )}
-      </View>
-      <Text style={[styles.kindLabel, selected && { color }]} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text style={styles.kindTagline} numberOfLines={1}>
-        {tagline}
-      </Text>
-    </TouchableOpacity>
-  );
-}
-
-export default function MarketHomeScreen({ navigation }) {
+export default function MarketHomeScreen({ navigation, route }) {
   const {t} = useTranslation();
   const [voiceOpen, setVoiceOpen] = useState(false);
   const voiceFlow = useMarketVoiceFlow(navigation);
@@ -175,6 +115,19 @@ export default function MarketHomeScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
 
   const sort = SORTS[sortIndex];
+
+  // the voice assistant and AI Guru open the market on one type of listing
+  const startKind = route?.params?.kind;
+  const startCategory = route?.params?.category;
+
+  useEffect(() => {
+    if (startKind) {
+      setKind(startKind);
+      setCategory(startCategory || '');
+    }
+  }, [startKind, startCategory]);
+
+  const isLivestock = kind === 'LIVESTOCK';
 
   // debounce typing
   useEffect(() => {
@@ -320,7 +273,11 @@ export default function MarketHomeScreen({ navigation }) {
           <TextInput
             value={searchText}
             onChangeText={setSearchText}
-            placeholder={t('marketHome.searchSoybeanRotavatorUrea')}
+            placeholder={
+              isLivestock
+                ? t('livestock.searchPlaceholder')
+                : t('marketHome.searchSoybeanRotavatorUrea')
+            }
             placeholderTextColor={C.placeholder}
             style={styles.searchInput}
             returnKeyType="search"
@@ -335,56 +292,35 @@ export default function MarketHomeScreen({ navigation }) {
 
       <View style={styles.section}>
         {/* SELL CTA + SHORTCUTS */}
-        <View style={styles.ctaRow}>
-          <TouchableOpacity
-            activeOpacity={0.9}
-            style={styles.sellCtaWrap}
-            onPress={() => navigation.navigate(MARKET_ROUTES.SELL)}
-          >
-            <LinearGradient
-              colors={['#F7B733', '#E8890C']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.sellCta}
-            >
-              <View style={styles.sellIcon}>
-                <Plus size={20} color="#A25200" strokeWidth={3} />
-              </View>
-              <Text style={styles.sellTitle}>{t('marketHome.sellOn')}{'\n'}{t('marketHome.khetiMarket')}</Text>
-              <View style={styles.sellLink}>
-                <Text style={styles.sellLinkText}>{t('marketHome.listForFree')}</Text>
-                <ArrowRight size={13} color="#3A2400" strokeWidth={2.8} />
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
+        <View style={styles.hubGrid}>
+          <HubCard
+            wide
+            theme="amber"
+            icon={Plus}
+            title={
+              isLivestock
+                ? t('livestock.sellYourAnimal')
+                : `${t('marketHome.sellOn')} ${t('marketHome.khetiMarket')}`
+            }
+            text={t('marketHome.listForFree')}
+            onPress={() =>
+              navigation.navigate(MARKET_ROUTES.SELL, kind ? { kind } : undefined)
+            }
+          />
 
-          <View style={styles.shortcutColumn}>
-            <TouchableOpacity
-              activeOpacity={0.88}
-              style={styles.shortcut}
-              onPress={() => navigation.navigate(MARKET_ROUTES.MY_LISTINGS)}
-            >
-              <View
-                style={[styles.shortcutIcon, { backgroundColor: C.lightGreen }]}
-              >
-                <Store size={18} color={C.green} />
-              </View>
-              <Text style={styles.shortcutText}>{t('marketHome.myListings')}</Text>
-            </TouchableOpacity>
+          <HubCard
+            theme="green"
+            icon={Store}
+            title={t('marketHome.myListings')}
+            onPress={() => navigation.navigate(MARKET_ROUTES.MY_LISTINGS)}
+          />
 
-            <TouchableOpacity
-              activeOpacity={0.88}
-              style={styles.shortcut}
-              onPress={() => navigation.navigate(MARKET_ROUTES.DEALS)}
-            >
-              <View
-                style={[styles.shortcutIcon, { backgroundColor: C.lightBlue }]}
-              >
-                <Handshake size={18} color={C.blue} />
-              </View>
-              <Text style={styles.shortcutText}>{t('marketHome.myDeals')}</Text>
-            </TouchableOpacity>
-          </View>
+          <HubCard
+            theme="blue"
+            icon={Handshake}
+            title={t('marketHome.myDeals')}
+            onPress={() => navigation.navigate(MARKET_ROUTES.DEALS)}
+          />
         </View>
 
         <VoiceActionButton
@@ -395,24 +331,27 @@ export default function MarketHomeScreen({ navigation }) {
         {/* SHOP BY TYPE */}
         <Text style={styles.sectionTitle}>{t('marketHome.shopByType')}</Text>
         <View style={styles.kindRow}>
-          <KindTile
-            label={t('marketHome.everything')}
-            tagline={t('marketHome.allListings')}
-            icon={<LayoutGrid size={26} color={C.dark} />}
-            color={C.dark}
-            bg="#EEF1EF"
-            selected={!kind}
-            onPress={() => handleKindChange('')}
-          />
+          <View style={styles.kindCell}>
+            <KindCard
+              label={t('marketHome.everything')}
+              tagline={t('marketHome.allListings')}
+              icon={<LayoutGrid size={26} color={C.dark} />}
+              color={C.dark}
+              bg="#EEF1EF"
+              selected={!kind}
+              onPress={() => handleKindChange('')}
+            />
+          </View>
           {KIND_ORDER.map(key => {
             const meta = KIND_META[key];
             return (
-              <KindTile
-                key={key}
-                {...meta}
-                selected={kind === key}
-                onPress={() => handleKindChange(key)}
-              />
+              <View key={key} style={styles.kindCell}>
+                <KindCard
+                  {...meta}
+                  selected={kind === key}
+                  onPress={() => handleKindChange(key)}
+                />
+              </View>
             );
           })}
         </View>
@@ -462,14 +401,10 @@ export default function MarketHomeScreen({ navigation }) {
             </Text>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.sortButton}
+          <SortButton
+            label={sort.label}
             onPress={() => setSortIndex(index => (index + 1) % SORTS.length)}
-          >
-            <ArrowUpDown size={14} color={C.green} />
-            <Text style={styles.sortText}>{sort.label}</Text>
-          </TouchableOpacity>
+          />
         </View>
       </View>
     </View>
@@ -536,6 +471,7 @@ export default function MarketHomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  hubGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 18 },
   container: { flex: 1, backgroundColor: C.bg },
   listContent: { paddingBottom: 40 },
   columns: { justifyContent: 'space-between', paddingHorizontal: GUTTER },
@@ -578,59 +514,6 @@ const styles = StyleSheet.create({
   trustText: { color: C.white, fontSize: 10.5, fontWeight: '800' },
 
   ctaRow: { flexDirection: 'row', gap: 12, marginTop: 18 },
-  sellCtaWrap: { flex: 1.25, borderRadius: 22, ...MARKET_SHADOW },
-  sellCta: {
-    flex: 1,
-    borderRadius: 22,
-    padding: 15,
-    minHeight: 138,
-    justifyContent: 'space-between',
-  },
-  sellIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sellTitle: {
-    color: '#2E1C00',
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-    lineHeight: 20,
-  },
-  sellLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  sellLinkText: { color: '#3A2400', fontSize: 11, fontWeight: '900' },
-  shortcutColumn: { flex: 1, gap: 12 },
-  shortcut: {
-    flex: 1,
-    borderRadius: 18,
-    backgroundColor: C.white,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    ...MARKET_SHADOW,
-  },
-  shortcutIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shortcutText: { flex: 1, color: C.dark, fontSize: 12.5, fontWeight: '900' },
 
   sectionTitle: {
     marginTop: 24,
@@ -647,58 +530,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
 
-  kindRow: { flexDirection: 'row', gap: 8 },
-  kindTile: {
-    flex: 1,
-    backgroundColor: C.white,
-    borderRadius: 18,
-    padding: 7,
-    paddingBottom: 9,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    ...MARKET_SHADOW,
-  },
-  kindImageBox: {
-    height: 58,
-    borderRadius: 13,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kindImage: { width: '100%', height: '100%' },
+  kindRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  kindCell: { flexDirection: 'row', width: '31%', flexGrow: 1 },
   kindImageContain: { transform: [{ scale: 0.9 }] },
-  kindLabel: {
-    fontSize: 11.5,
-    fontWeight: '900',
-    color: C.dark,
-    marginTop: 7,
-    textAlign: 'center',
-  },
-  kindTagline: {
-    fontSize: 8.5,
-    fontWeight: '600',
-    color: C.muted,
-    marginTop: 1,
-    textAlign: 'center',
-  },
 
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  toggleChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#C3CDC7',
-    backgroundColor: C.white,
-  },
-  toggleChipActive: {
-    borderStyle: 'solid',
-    borderColor: C.blue,
-    backgroundColor: C.lightBlue,
-  },
-  toggleText: { fontSize: 11, fontWeight: '800', color: C.muted },
-  toggleTextActive: { color: C.blue },
 
   resultsHeader: {
     marginTop: 24,
@@ -713,15 +549,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: C.muted,
   },
-  sortButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: C.lightGreen,
-  },
-  sortText: { fontSize: 11, fontWeight: '900', color: C.green },
   footerLoader: { marginVertical: 16 },
 });

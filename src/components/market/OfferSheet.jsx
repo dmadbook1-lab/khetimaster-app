@@ -19,6 +19,7 @@ import {
   formatQuantity,
   formatRupees,
   isDiscreteUnit,
+  unitLabel,
   validateOfferQuantity,
 } from '../../utils/marketFormat';
 import {useTranslation} from 'react-i18next';
@@ -142,7 +143,7 @@ export default function OfferSheet({
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.row}>
               <View style={styles.half}>
-                <Text style={styles.label}>{t('offerSheet.quantity', {unit})}</Text>
+                <Text style={styles.label}>{t('offerSheet.quantity', {unit: unitLabel(unit, 2)})}</Text>
                 <TextInput
                   value={quantity}
                   onChangeText={setQuantity}
@@ -154,7 +155,7 @@ export default function OfferSheet({
               </View>
 
               <View style={styles.half}>
-                <Text style={styles.label}>{t('offerSheet.pricePer', {unit})}</Text>
+                <Text style={styles.label}>{t('offerSheet.pricePer', {unit: unitLabel(unit)})}</Text>
                 <View style={[styles.input, styles.priceBox, priceLocked && styles.locked]}>
                   <Text style={styles.rupee}>₹</Text>
                   <TextInput

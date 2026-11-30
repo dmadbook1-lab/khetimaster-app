@@ -14,6 +14,7 @@ import {
   computeFertilizerKgPerHa,
   hasMeaningfulNpk,
 } from './advisoryTheme';
+import TintedCard, {SectionIcon} from '../common/TintedCard';
 
 const NUTRIENTS = [
   {symbol: 'N', get label() {
@@ -225,11 +226,9 @@ export default function NutrientBalanceCard({npkManagement, farmAcre}) {
   ).length;
 
   return (
-    <View style={styles.card}>
+    <TintedCard tone="green">
       <View style={styles.header}>
-        <View style={styles.iconBox}>
-          <Beaker size={18} color={COLORS.green} strokeWidth={2.3} />
-        </View>
+        <SectionIcon tone="green" icon={Beaker} />
 
         <View style={styles.headerText}>
           <Text style={styles.title}>{t('advisory.soil_nutrients')}</Text>
@@ -360,33 +359,14 @@ export default function NutrientBalanceCard({npkManagement, farmAcre}) {
           <Text style={styles.noteText}>{recommendation}</Text>
         </View>
       ) : null}
-    </View>
+    </TintedCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginTop: 14,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-
-  iconBox: {
-    width: 37,
-    height: 37,
-    borderRadius: 11,
-    backgroundColor: COLORS.mintSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
   },
 
   headerText: {

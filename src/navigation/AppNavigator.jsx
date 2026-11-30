@@ -91,6 +91,17 @@ import SellPlantScreen from '../screens/Nursery/SellPlantScreen';
 import MyNurseryListingsScreen from '../screens/Nursery/MyNurseryListingsScreen';
 import NurserySellerOrdersScreen from '../screens/Nursery/NurserySellerOrdersScreen';
 import NurserySellerOrderDetailsScreen from '../screens/Nursery/NurserySellerOrderDetailsScreen';
+import DairyHomeScreen from '../screens/Dairy/DairyHomeScreen';
+import DairyProductDetailsScreen from '../screens/Dairy/DairyProductDetailsScreen';
+import DairyShopScreen from '../screens/Dairy/DairyShopScreen';
+import DairyCartScreen from '../screens/Dairy/DairyCartScreen';
+import DairyCheckoutScreen from '../screens/Dairy/DairyCheckoutScreen';
+import DairyOrdersScreen from '../screens/Dairy/DairyOrdersScreen';
+import DairyOrderDetailsScreen from '../screens/Dairy/DairyOrderDetailsScreen';
+import DairySellerRegisterScreen from '../screens/Dairy/DairySellerRegisterScreen';
+import DairySellerDashboardScreen from '../screens/Dairy/DairySellerDashboardScreen';
+import DairyProductFormScreen from '../screens/Dairy/DairyProductFormScreen';
+import { DAIRY_ROUTES } from '../constants/dairyRoutes';
 import MarketHomeScreen from '../screens/Market/MarketHomeScreen';
 import MarketListingDetailsScreen from '../screens/Market/MarketListingDetailsScreen';
 import MarketSellScreen from '../screens/Market/MarketSellScreen';
@@ -503,6 +514,18 @@ export default function AppNavigator() {
           name="NurserySellerOrderDetails"
           component={NurserySellerOrderDetailsScreen}
         />
+
+        {/* Route names: DairyHome, DairyProductDetails, DairyShop, DairyCart, DairyCheckout, DairyOrders, DairyOrderDetails, DairySellerRegister, DairySellerDashboard, DairyProductForm */}
+        <Stack.Screen name={DAIRY_ROUTES.HOME} component={DairyHomeScreen} />
+        <Stack.Screen name={DAIRY_ROUTES.PRODUCT} component={DairyProductDetailsScreen} />
+        <Stack.Screen name={DAIRY_ROUTES.SHOP} component={DairyShopScreen} />
+        <Stack.Screen name={DAIRY_ROUTES.CART} component={DairyCartScreen} />
+        <Stack.Screen name={DAIRY_ROUTES.CHECKOUT} component={DairyCheckoutScreen} />
+        <Stack.Screen name={DAIRY_ROUTES.ORDERS} component={DairyOrdersScreen} />
+        <Stack.Screen name={DAIRY_ROUTES.ORDER} component={DairyOrderDetailsScreen} />
+        <Stack.Screen name={DAIRY_ROUTES.SELLER_REGISTER} component={DairySellerRegisterScreen} />
+        <Stack.Screen name={DAIRY_ROUTES.SELLER_DASHBOARD} component={DairySellerDashboardScreen} />
+        <Stack.Screen name={DAIRY_ROUTES.PRODUCT_FORM} component={DairyProductFormScreen} />
 
         {/* Route names: MarketHome, MarketListingDetails, MarketSell, MarketMyListings, MarketSaved, MarketDeals, MarketDealDetails, MarketSellerProfile */}
         <Stack.Screen name={MARKET_ROUTES.HOME} component={MarketHomeScreen} />

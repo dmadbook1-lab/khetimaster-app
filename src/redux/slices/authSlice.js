@@ -10,8 +10,11 @@ import {
   updateProfileApi,
   getMeApi,
   logoutApi,
+  updateAvatarApi,
+  removeAvatarApi,
   refreshTokenApi,
 } from '../../api/authApi';
+import { uploadProfilePhoto } from '../../utils/profilePhoto';
 
 import {
   saveTokens,
@@ -197,6 +200,51 @@ export const updateProfile = createAsyncThunk(
         error.response?.data?.message ||
           i18n.t('authSlice.failedToUpdateProfile'),
       );
+    }
+  },
+);
+
+/*
+|--------------------------------------------------------------------------
+| PROFILE PHOTO
+|--------------------------------------------------------------------------
+|
+| These keep their own loading state in the screen: isLoading drives the
+| login and profile forms.
+|
+*/
+
+export const saveProfilePhoto = createAsyncThunk(
+  'auth/saveProfilePhoto',
+  async (asset, { getState, rejectWithValue }) => {
+    const user = getState().auth.user;
+    let url;
+
+    try {
+      url = await uploadProfilePhoto(asset, user?.id || user?._id);
+    } catch (error) {
+      return rejectWithValue(error.message);
+    }
+
+    try {
+      await updateAvatarApi(url);
+      return { avatar: url, userId: user?.id || user?._id };
+    } catch (error) {
+      return rejectWithValue(i18n.t('profilePhoto.saveFailed'));
+    }
+  },
+);
+
+export const removeProfilePhoto = createAsyncThunk(
+  'auth/removeProfilePhoto',
+  async (_, { getState, rejectWithValue }) => {
+    const user = getState().auth.user;
+
+    try {
+      await removeAvatarApi();
+      return { avatar: '', userId: user?.id || user?._id };
+    } catch (error) {
+      return rejectWithValue(i18n.t('profilePhoto.removeFailed'));
     }
   },
 );
@@ -688,6 +736,20 @@ const authSlice = createSlice({
             i18n.t('authSlice.failedToUpdateProfile');
         },
       );
+
+    /*
+    |--------------------------------------------------------------------------
+    | PROFILE PHOTO
+    |--------------------------------------------------------------------------
+    */
+
+    for (const photoChange of [saveProfilePhoto, removeProfilePhoto]) {
+      builder.addCase(photoChange.fulfilled, (state, action) => {
+        if (state.user) {
+          state.user = { ...state.user, avatar: action.payload.avatar };
+        }
+      });
+    }
 
     /*
     |--------------------------------------------------------------------------

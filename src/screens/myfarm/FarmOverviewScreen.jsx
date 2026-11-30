@@ -57,6 +57,7 @@ import {
 
 import {farmToGeoJSON} from '../../utils/cropMonitoringGeometry';
 import i18n from 'i18next';
+import TintedCard, {SectionIcon} from '../../components/common/TintedCard';
 
 const {width} = Dimensions.get('window');
 
@@ -1162,15 +1163,13 @@ export default function FarmOverviewScreen({
         {!!farm?._id && (
           <TouchableOpacity
             activeOpacity={0.88}
-            style={styles.aiGuruCard}
             onPress={() =>
               navigation.navigate('AIGuru', {
                 fieldId: String(farm._id),
               })
             }>
-            <View style={styles.aiGuruIcon}>
-              <Bot size={20} color="#FFFFFF" strokeWidth={2.3} />
-            </View>
+            <TintedCard tone="purple" style={styles.aiGuruCard}>
+            <SectionIcon tone="purple" icon={Bot} style={styles.aiGuruIcon} />
 
             <View style={styles.aiGuruText}>
               <Text style={styles.aiGuruTitle}>
@@ -1183,7 +1182,8 @@ export default function FarmOverviewScreen({
               </Text>
             </View>
 
-            <ChevronRight size={20} color="#16883E" strokeWidth={2.4} />
+            <ChevronRight size={20} color="#5F2EC4" strokeWidth={2.8} />
+            </TintedCard>
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -1199,23 +1199,12 @@ const styles = StyleSheet.create({
 
   aiGuruCard: {
     marginTop: 24,
-    padding: 16,
-    borderRadius: 22,
-    backgroundColor: '#F1F8F3',
-    borderWidth: 1,
-    borderColor: '#DCEFE2',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
   },
 
   aiGuruIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#16883E',
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginRight: 12,
   },
 
   aiGuruText: {

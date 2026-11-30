@@ -13,11 +13,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-  ArrowRight,
-  ArrowUpDown,
   BookUser,
   CalendarCheck,
   Check,
@@ -57,10 +54,12 @@ import {
 } from '../../redux/slices/machinerySlice';
 import {useTranslation} from 'react-i18next';
 import i18n from 'i18next';
+import HubCard from '../../components/common/HubCard';
 import VoiceActionButton from '../../components/voice/VoiceActionButton';
 import VoiceFlowOverlay from '../../components/voice/VoiceFlowOverlay';
 import useMachineryVoiceFlow from '../../components/voice/flows/useMachineryVoiceFlow';
 import { tOpt } from '../../utils/tOpt';
+import { SortButton, ToggleChip } from '../../components/common/FilterControls';
 
 const { width } = Dimensions.get('window');
 const GUTTER = 16;
@@ -267,85 +266,56 @@ export default function MachineryHomeScreen({ navigation }) {
       <View style={styles.section}>
         {/* QUICK ACTIONS */}
         <View style={styles.ctaRow}>
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="green"
+            icon={BookUser}
+            title={t('machineryHome.rentMachinery')}
+            text={t('machineryHome.browseAllMachines')}
             onPress={() => {
               setCategory('');
               scrollToResults();
             }}
-          >
-            <View
-              style={[styles.shortcutIcon, { backgroundColor: C.lightGreen }]}
-            >
-              <BookUser size={19} color={C.green} />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('machineryHome.rentMachinery')}</Text>
-            <Text style={styles.shortcutText}>{t('machineryHome.browseAllMachines')}</Text>
-          </TouchableOpacity>
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="blue"
+            icon={CalendarCheck}
+            title={t('machineryHome.myRentals')}
+            text={t('machineryHome.machinesYouBooked')}
             onPress={() => navigation.navigate(MACHINERY_ROUTES.MY_BOOKINGS)}
-          >
-            <View
-              style={[styles.shortcutIcon, { backgroundColor: C.lightBlue }]}
-            >
-              <CalendarCheck size={19} color={C.blue} />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('machineryHome.myRentals')}</Text>
-            <Text style={styles.shortcutText}>{t('machineryHome.machinesYouBooked')}</Text>
-          </TouchableOpacity>
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="teal"
+            icon={MapPin}
+            title={t('machineryHome.machinesNearYou')}
+            text={
+              nearDistrict
+                ? t('machineryHome.inDistrict', { district: nearDistrict })
+                : t('machineryHome.inYourDistrict')
+            }
             onPress={() => {
               if (nearDistrict) setNearMe(true);
               scrollToResults();
             }}
-          >
-            <View style={[styles.shortcutIcon, styles.nearIcon]}>
-              <MapPin size={19} color="#DC2626" />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('machineryHome.machinesNearYou')}</Text>
-            <Text style={styles.shortcutText} numberOfLines={1}>
-              {nearDistrict
-                ? t('machineryHome.inDistrict', { district: nearDistrict })
-                : t('machineryHome.inYourDistrict')}
-            </Text>
-          </TouchableOpacity>
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            style={styles.ownerCtaWrap}
+          <HubCard
+            theme="amber"
+            icon={Tractor}
+            title={
+              isOwner ? t('machineryHome.myMachines') : t('machineryHome.ownAMachine')
+            }
+            text={
+              isOwner
+                ? pendingRequests
+                  ? t('machineryHome.newRequests', { pendingRequests })
+                  : t('machineryHome.listed', { length: mine.length })
+                : t('machineryHome.earnByRenting')
+            }
+            badge={isOwner ? pendingRequests : 0}
             onPress={() => navigation.navigate(MACHINERY_ROUTES.MY_MACHINERY)}
-          >
-            <LinearGradient
-              colors={['#F7B733', '#E8890C']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ownerCta}
-            >
-              <View style={styles.ownerIcon}>
-                <Tractor size={19} color="#A25200" />
-              </View>
-              <Text style={styles.ownerTitle}>
-                {isOwner ? t('machineryHome.myMachines') : t('machineryHome.ownAMachine')}
-              </Text>
-              <View style={styles.ownerLink}>
-                <Text style={styles.ownerLinkText}>
-                  {isOwner
-                    ? pendingRequests
-                      ? t('machineryHome.newRequests', {pendingRequests})
-                      : t('machineryHome.listed', {length: mine.length})
-                    : t('machineryHome.earnByRenting')}
-                </Text>
-                <ArrowRight size={13} color="#3A2400" strokeWidth={2.8} />
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
+          />
         </View>
 
         <VoiceActionButton
@@ -429,28 +399,18 @@ export default function MachineryHomeScreen({ navigation }) {
             </Text>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.sortButton}
+          <SortButton
+            label={sort.label}
             onPress={() => setSortIndex(index => (index + 1) % SORTS.length)}
-          >
-            <ArrowUpDown size={14} color={C.green} />
-            <Text style={styles.sortText}>{sort.label}</Text>
-          </TouchableOpacity>
+          />
         </View>
 
         {!!nearDistrict && (
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <ToggleChip
+            label={t('machineryHome.onlyNear', {nearDistrict})}
+            active={nearMe}
             onPress={() => setNearMe(value => !value)}
-            style={[styles.toggleChip, nearMe && styles.toggleChipActive]}
-          >
-            <Text
-              style={[styles.toggleText, nearMe && styles.toggleTextActive]}
-            >
-              {t('machineryHome.onlyNear', {nearDistrict})}
-            </Text>
-          </TouchableOpacity>
+          />
         )}
         <View style={styles.headerEnd} />
       </View>
@@ -558,63 +518,6 @@ const styles = StyleSheet.create({
   trustText: { color: C.white, fontSize: 10.5, fontWeight: '800' },
 
   ctaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 18 },
-  shortcut: {
-    width: '47.8%',
-    flexGrow: 1,
-    borderRadius: 22,
-    backgroundColor: C.white,
-    padding: 15,
-    minHeight: 132,
-    ...MARKET_SHADOW,
-  },
-  shortcutIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shortcutTitle: {
-    marginTop: 'auto',
-    fontSize: 15,
-    fontWeight: '900',
-    color: C.dark,
-  },
-  shortcutText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: C.muted,
-    marginTop: 2,
-  },
-  ownerCtaWrap: { width: '47.8%', flexGrow: 1, borderRadius: 22, ...MARKET_SHADOW },
-  nearIcon: { backgroundColor: '#FDECEC' },
-  ownerCta: { flex: 1, borderRadius: 22, padding: 15, minHeight: 132 },
-  ownerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ownerTitle: {
-    marginTop: 'auto',
-    color: '#2E1C00',
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  ownerLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  ownerLinkText: { color: '#3A2400', fontSize: 11, fontWeight: '900' },
 
   sectionTitle: {
     marginTop: 24,
@@ -698,34 +601,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: C.muted,
   },
-  sortButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: C.lightGreen,
-  },
-  sortText: { fontSize: 11, fontWeight: '900', color: C.green },
-  toggleChip: {
-    alignSelf: 'flex-start',
-    marginTop: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#C3CDC7',
-    backgroundColor: C.white,
-  },
-  toggleChipActive: {
-    borderStyle: 'solid',
-    borderColor: C.blue,
-    backgroundColor: C.lightBlue,
-  },
-  toggleText: { fontSize: 11, fontWeight: '800', color: C.muted },
-  toggleTextActive: { color: C.blue },
   headerEnd: { height: 14 },
   footerLoader: { marginVertical: 16 },
 });

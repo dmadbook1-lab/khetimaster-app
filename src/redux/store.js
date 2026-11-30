@@ -32,6 +32,9 @@ import advisoryReducer from './slices/advisorySlice';
 import marketReducer from './slices/marketSlice';
 import marketDealReducer from './slices/marketDealSlice';
 
+// Dairy shop (cart + the user's own seller profile)
+import dairyReducer from './slices/dairySlice';
+
 // AI Guru assistant
 import aiGuruReducer from './slices/aiGuruSlice';
 
@@ -76,6 +79,12 @@ const store = configureStore({
 
     market: marketReducer,
     marketDeal: marketDealReducer,
+
+    // =========================================
+    // DAIRY
+    // =========================================
+
+    dairy: dairyReducer,
 
     // =========================================
     // AI GURU

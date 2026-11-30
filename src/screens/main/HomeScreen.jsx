@@ -31,8 +31,10 @@ import UpdateCard from '../../components/home/UpdateCard';
 import BottomTabBar, { useBottomTabBarInset } from '../../common/BottomTabBar';
 import AddFarmCard from '../../components/home/AddFarmCard';
 import VoiceAssistantCard from '../../components/home/VoiceAssistantCard';
+import HomeBannerCarousel from '../../components/home/HomeBannerCarousel';
 import VoiceAssistantModal from '../../components/voice/VoiceAssistantModal';
 import {MARKET_ROUTES} from '../../constants/marketRoutes';
+import {DAIRY_ROUTES} from '../../constants/dairyRoutes';
 import {COMMUNITY_ROUTES} from '../../constants/communityRoutes';
 import {DELIVERY_ROUTES} from '../../constants/deliveryRoutes';
 
@@ -198,6 +200,11 @@ export default function HomeScreen({navigation}) {
       onPress: () => navigation.navigate(MARKET_ROUTES.HOME),
     },
     {
+      title: t('home.qa_dairy'),
+      image: require('../../assets/dairy/dairy-icon.png'),
+      onPress: () => navigation.navigate(DAIRY_ROUTES.HOME),
+    },
+    {
       title: t('home.qa_nursery'),
       image: require('../../assets/homescreen/nu.png'),
       onPress: () => navigation.navigate('NurseryHome'),
@@ -304,11 +311,14 @@ export default function HomeScreen({navigation}) {
 
         <WeatherCard />
 
+       
+
         {/* VOICE ASSISTANT */}
 
         <VoiceAssistantCard
           onPress={() => setVoiceAssistantVisible(true)}
         />
+          <HomeBannerCarousel navigation={navigation} />
 
         {/* AI ADVISORY */}
 
@@ -352,6 +362,10 @@ export default function HomeScreen({navigation}) {
           </Text>
         )}
 
+        {/* PROMOTIONAL BANNERS */}
+
+       
+
         {/* QUICK ACTIONS */}
 
         <Text style={styles.quickTitle}>
@@ -367,6 +381,10 @@ export default function HomeScreen({navigation}) {
               onPress={item.onPress}
             />
           ))}
+          {/* keeps a last row of two aligned to the left */}
+          {quickActions.length % 3 === 2 && (
+            <View style={styles.quickSpacer} />
+          )}
         </View>
          <AIAdvisoryCard />
 
@@ -481,6 +499,10 @@ const styles = StyleSheet.create({
     fontSize: rf(20),
     color: DARK,
     fontWeight: '900',
+  },
+
+  quickSpacer: {
+    width: (width - 64) / 3,
   },
 
   quickGrid: {

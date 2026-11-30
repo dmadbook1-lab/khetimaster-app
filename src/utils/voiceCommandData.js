@@ -1,5 +1,6 @@
 import { MANDI_ROUTES } from '../constants/mandiRoutes';
 import { MARKET_ROUTES } from '../constants/marketRoutes';
+import { DAIRY_ROUTES } from '../constants/dairyRoutes';
 
 /*
 |--------------------------------------------------------------------------
@@ -483,6 +484,190 @@ export const COMMANDS = [
       'تجارت', 'بیچنا', 'بیچنی', 'تاجر',
     ],
   },
+  {
+    id: 'dairy',
+    route: DAIRY_ROUTES.HOME,
+    message: 'voice.open_dairy',
+    aiHint: 'buy milk, curd, ghee, butter, paneer, cheese or other dairy products',
+    loanwords: [],
+    phrases: [
+      'dairy', 'dairy shop', 'dairy products', 'milk shop',
+      'डेयरी', 'डेरी', 'डेअरी', 'डेयरी उत्पाद', 'दुग्ध उत्पाद', 'दुग्धजन्य पदार्थ',
+      'दूध डेअरी',
+    ],
+  },
+  {
+    id: 'dairy-sell',
+    route: DAIRY_ROUTES.SELLER_DASHBOARD,
+    message: 'voice.open_dairy_sell',
+    aiHint:
+      'sell my milk, ghee, paneer or other dairy products, register as a dairy seller, or manage my dairy shop',
+    loanwords: [],
+    phrases: [
+      'dairy seller', 'sell dairy', 'my dairy', 'my dairy shop',
+      'डेयरी विक्रेता', 'मेरी डेयरी', 'मेरी डेरी', 'माझी डेअरी', 'डेअरी विक्रेता',
+    ],
+  },
+  {
+    id: 'dairy-orders',
+    route: DAIRY_ROUTES.ORDERS,
+    params: { role: 'buying' },
+    message: 'voice.open_dairy_orders',
+    aiHint: 'see the milk and dairy orders I placed',
+    loanwords: [],
+    phrases: ['dairy orders', 'milk orders', 'डेयरी ऑर्डर', 'डेअरी ऑर्डर'],
+  },
+  {
+    id: 'livestock-sell',
+    route: MARKET_ROUTES.SELL,
+    params: { kind: 'LIVESTOCK' },
+    message: 'voice.open_livestock_sell',
+    aiHint: 'sell my own cow, buffalo, bullock, goat, sheep or other animal',
+    // reached through LIVESTOCK_WORDS + SELL_WORDS (see voiceIntentMatcher)
+    loanwords: [],
+    phrases: [],
+  },
+  {
+    id: 'livestock-buy',
+    route: MARKET_ROUTES.HOME,
+    params: { kind: 'LIVESTOCK' },
+    message: 'voice.open_livestock_buy',
+    aiHint: 'buy or see cows, buffaloes, goats and other animals for sale (cattle market)',
+    loanwords: [],
+    phrases: [
+      'livestock', 'cattle market', 'animal market', 'pashu bazar',
+      'pashu mandi', 'pashu market',
+      'पशु बाजार', 'पशु बाज़ार', 'पशु मंडी', 'पशु मेला', 'पशु व्यापार',
+      'जनावरांचा बाजार', 'जनावर बाजार', 'गुरांचा बाजार', 'पशुधन',
+    ],
+  },
+];
+
+/*
+|--------------------------------------------------------------------------
+| TRADING ANIMALS (English, Hindi, Marathi)
+|--------------------------------------------------------------------------
+|
+| "मुझे अपनी गाय बेचनी है" -> sell, "म्हैस विकत घ्यायची आहे" -> buy.
+| The words can be anywhere in the sentence, so they are matched on their
+| own instead of as fixed phrases. Keys of LIVESTOCK_WORDS are listing
+| categories; "any" is cattle in general.
+|
+*/
+
+export const LIVESTOCK_WORDS = {
+  // checked first: "गाय का बछड़ा" is a calf
+  calf: [
+    'calf', 'calves', 'heifer', 'bachhda', 'bachda', 'bachhiya', 'vasru',
+    'बछड़ा', 'बछड़े', 'बछड़ी', 'बछिया', 'पाड़ा', 'वासरू', 'वासरे', 'कालवड',
+    'पारडी', 'रेडकू',
+  ],
+  cow: [
+    'cow', 'cows', 'gaay', 'gay', 'gai',
+    'गाय', 'गायें', 'गायों', 'गाई', 'गायी', 'गायीला', 'गाईला',
+  ],
+  buffalo: [
+    'buffalo', 'buffaloes', 'buffalos', 'bhains', 'bhais', 'mhais', 'mhas',
+    'भैंस', 'भैंसें', 'भैंसा', 'म्हैस', 'म्हशी', 'म्हशीला', 'रेडा',
+  ],
+  bullock: [
+    'bull', 'bulls', 'bullock', 'bullocks', 'ox', 'oxen', 'bail',
+    'बैल', 'बैलजोडी', 'बैलांची', 'सांड', 'वळू',
+  ],
+  goat: [
+    'goat', 'goats', 'bakri', 'bakra', 'sheli', 'bokad',
+    'बकरी', 'बकरा', 'बकरे', 'बकरियां', 'शेळी', 'शेळ्या', 'बोकड', 'बकऱ्या',
+  ],
+  sheep: ['sheep', 'bhed', 'mendhi', 'भेड़', 'भेड़ें', 'मेंढी', 'मेंढ्या', 'मेंढा'],
+  poultry: [
+    'poultry', 'chicken', 'chickens', 'hens', 'murgi', 'murga', 'kombdi',
+    'मुर्गी', 'मुर्गा', 'मुर्गे', 'मुर्गियां', 'कोंबडी', 'कोंबड्या', 'कोंबडा',
+  ],
+  camel: ['camel', 'camels', 'unt', 'ऊंट', 'ऊँट', 'उंट'],
+  horse: [
+    'horse', 'horses', 'donkey', 'ghoda', 'ghodi', 'gadha',
+    'घोड़ा', 'घोड़ी', 'घोडा', 'घोडी', 'गधा', 'गाढव',
+  ],
+  any: [
+    'animal', 'animals', 'cattle', 'livestock', 'pashu', 'janwar', 'janavar',
+    'पशु', 'पशुओं', 'जानवर', 'जानवरों', 'मवेशी', 'ढोर', 'जनावर', 'जनावरे',
+    'जनावरं', 'जनावरांचा', 'जनावरांची', 'गुरे', 'गुरांचा',
+  ],
+};
+
+export const SELL_WORDS = [
+  'sell', 'selling', 'sale', 'bechna', 'bechni', 'bechne', 'bechana',
+  'bech', 'bikri', 'vikaycha', 'vikaychi', 'vikaycha ahe', 'vikri',
+  'बेचना', 'बेचनी', 'बेचने', 'बेचूं', 'बेचनी', 'बेच', 'बेचो', 'बिक्री',
+  'विकायचे', 'विकायचा', 'विकायची', 'विकायच्या', 'विकायचं', 'विकायचंय',
+  'विकायला', 'विकणे', 'विकणार', 'विकतोय', 'विकतो', 'विकते', 'विकू', 'विका',
+  'विकावी', 'विक्री',
+];
+
+export const BUY_WORDS = [
+  'buy', 'buying', 'purchase', 'kharidna', 'kharidni', 'kharidne',
+  'kharedi', 'vikat', 'for sale',
+  'खरीद', 'खरीदना', 'खरीदनी', 'खरीदने', 'खरीदें', 'ख़रीदना', 'खरेदी',
+  'विकत',
+];
+
+/*
+ * With one of these the farmer means a product from or for animals
+ * ("गाय का दूध बेचना", "पशु आहार खरीदना"), not the animal itself.
+ */
+export const NOT_THE_ANIMAL_WORDS = [
+  'milk', 'ghee', 'curd', 'egg', 'eggs', 'meat', 'wool', 'dung', 'manure',
+  'fodder', 'feed', 'shed', 'medicine', 'cart', 'doodh', 'chara',
+  'दूध', 'घी', 'दही', 'अंडा', 'अंडे', 'अंडी', 'ऊन', 'गोबर', 'खाद', 'चारा',
+  'आहार', 'खुराक', 'दवा', 'दवाई', 'बीमा', 'तूप', 'शेण', 'शेणखत', 'खत', 'चाऱ्याची',
+  'खाद्य', 'पेंड', 'औषध', 'विमा', 'गोठा', 'बैलगाड़ी', 'बैलगाडी', 'गाड़ी',
+];
+
+/*
+|--------------------------------------------------------------------------
+| DAIRY PRODUCTS (English, Hindi, Marathi)
+|--------------------------------------------------------------------------
+|
+| "दूध चाहिए" -> buy milk, "तूप विकायचे आहे" -> sell. Keys are product
+| categories; "any" is dairy in general.
+| Left out on purpose: चीज (Hindi "thing") and खोया (also "lost").
+|
+*/
+
+export const DAIRY_WORDS = {
+  milk: ['milk', 'doodh', 'dudh', 'दूध', 'दुध', 'दुधाचे', 'दुधाचा', 'दुधाची'],
+  curd: ['curd', 'yogurt', 'yoghurt', 'dahi', 'दही', 'दह्याचे'],
+  buttermilk: ['buttermilk', 'chaas', 'chach', 'taak', 'छाछ', 'मट्ठा', 'ताक'],
+  ghee: ['ghee', 'ghi', 'घी', 'तूप', 'तुपाची'],
+  butter: ['butter', 'makhan', 'मक्खन', 'लोणी'],
+  paneer: ['paneer', 'panir', 'पनीर', 'पनीरची'],
+  cheese: ['cheese', 'चीझ'],
+  khoa: ['khoa', 'khoya', 'mawa', 'मावा', 'खवा'],
+  any: ['dairy', 'डेयरी', 'डेरी', 'डेअरी', 'दुग्धजन्य'],
+};
+
+// wanting a product ("दूध चाहिए", "तूप पाहिजे")
+export const WANT_WORDS = [
+  'want', 'need', 'order', 'chahiye', 'pahije', 'mangwana',
+  'चाहिए', 'चाहिये', 'मंगवाना', 'मंगाना', 'पाहिजे', 'हवे', 'हवं', 'हवा', 'हवी',
+  'मागवायचे', 'मागवा', 'ऑर्डर',
+];
+
+export const MY_WORDS = [
+  'my', 'mera', 'meri', 'mere', 'majha', 'मेरा', 'मेरी', 'मेरे', 'माझा', 'माझी',
+  'माझे', 'माझ्या',
+];
+
+export const ORDER_WORDS = ['order', 'orders', 'ऑर्डर', 'ऑर्डर्स'];
+
+/*
+ * With one of these the farmer means something else: animal feed, a loan,
+ * a machine, or a crop pest (Marathi "मावा" is also aphids).
+ */
+export const NOT_DAIRY_WORDS = [
+  'feed', 'fodder', 'machine', 'loan', 'medicine', 'spray', 'crop', 'chara',
+  'चारा', 'आहार', 'खाद्य', 'पेंड', 'मशीन', 'लोन', 'कर्ज', 'दवा', 'दवाई', 'औषध',
+  'फवारणी', 'कीटक', 'कीड', 'पीक', 'पिकावर', 'पिकावरील', 'फसल',
 ];
 
 /*

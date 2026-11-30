@@ -20,6 +20,7 @@ import {
   Satellite,
   Sparkles,
 } from 'lucide-react-native';
+import TintedCard, {SectionIcon} from '../common/TintedCard';
 
 const GREEN = '#16883E';
 const LIGHT_GREEN = '#EAF7EF';
@@ -55,16 +56,10 @@ export default function SatelliteControls({
   ];
 
   return (
-    <View style={styles.controlsCard}>
+    <TintedCard tone="blue">
       <View style={styles.controlsHeader}>
         <View style={styles.controlsTitleRow}>
-          <View style={styles.controlsIcon}>
-            <Layers3
-              size={18}
-              color={GREEN}
-              strokeWidth={2}
-            />
-          </View>
+          <SectionIcon tone="blue" icon={Layers3} />
 
           <View>
             <Text style={styles.controlsTitle}>
@@ -264,19 +259,11 @@ export default function SatelliteControls({
           </Text>
         </View>
       )}
-    </View>
+    </TintedCard>
   );
 }
 
 const styles = StyleSheet.create({
-  controlsCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: BORDER,
-  },
-
   controlsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -286,16 +273,6 @@ const styles = StyleSheet.create({
   controlsTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-
-  controlsIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    backgroundColor: LIGHT_GREEN,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
   },
 
   controlsTitle: {

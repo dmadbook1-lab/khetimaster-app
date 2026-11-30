@@ -45,10 +45,14 @@ import {
 import {
   completeProfile,
   updateProfile,
+  saveProfilePhoto,
+  removeProfilePhoto,
   selectIsLoading,
   selectEmail,
   selectUser,
 } from '../../redux/slices/authSlice';
+
+import {EditableProfilePhoto} from '../../components/profile/ProfilePhotoSheet';
 
 import {useLocation} from '../../context/LocationContext';
 
@@ -131,6 +135,56 @@ const ProfileSetupScreen = ({
 
   const [keyboardVisible, setKeyboardVisible] =
     useState(false);
+
+  // ==================================================
+  // PROFILE PHOTO
+  //
+  // Applied when the form is saved, so leaving the screen
+  // discards it. undefined = unchanged, null = removed,
+  // otherwise the newly chosen picture.
+  // ==================================================
+
+  const [photoChange, setPhotoChange] =
+    useState(undefined);
+
+  const [savingPhoto, setSavingPhoto] =
+    useState(false);
+
+  const savedPhoto =
+    isEditMode ? user?.avatar || null : null;
+
+  const photoUri =
+    photoChange === undefined
+      ? savedPhoto
+      : photoChange?.uri || null;
+
+  // also stops a second tap while the photo uploads
+  const busy = isLoading || savingPhoto;
+
+  // returns an error message, or null
+  const applyPhotoChange = async () => {
+    const removing = photoChange === null;
+
+    if (photoChange === undefined || (removing && !savedPhoto)) {
+      return null;
+    }
+
+    setSavingPhoto(true);
+
+    try {
+      await dispatch(
+        removing
+          ? removeProfilePhoto()
+          : saveProfilePhoto(photoChange),
+      ).unwrap();
+      setPhotoChange(undefined);
+      return null;
+    } catch (message) {
+      return String(message?.message || message);
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
 
   // ==================================================
   // LOAD EXISTING USER DATA
@@ -406,6 +460,19 @@ const ProfileSetupScreen = ({
             ).unwrap();
 
           if (result?.success) {
+            const photoError =
+              await applyPhotoChange();
+
+            if (photoError) {
+              // stay here so Save can try the photo again
+              Alert.alert(
+                t('profilePhoto.title'),
+                t('profilePhoto.detailsSaved', {error: photoError}),
+              );
+
+              return;
+            }
+
             Alert.alert(
               t('profileSetup.updated'),
               t('profileSetup.updated_text'),
@@ -461,6 +528,17 @@ const ProfileSetupScreen = ({
           ).unwrap();
 
         if (result?.success) {
+          // the photo needs the new account, so it goes second
+          const photoError =
+            await applyPhotoChange();
+
+          if (photoError) {
+            Alert.alert(
+              t('profilePhoto.title'),
+              t('profilePhoto.addLater', {error: photoError}),
+            );
+          }
+
           navigation.reset({
             index: 0,
 
@@ -503,7 +581,7 @@ const ProfileSetupScreen = ({
   // ==================================================
 
   const handleBack = () => {
-    if (isLoading) {
+    if (busy) {
       return;
     }
 
@@ -558,7 +636,7 @@ const ProfileSetupScreen = ({
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={handleBack}
-              disabled={isLoading}
+              disabled={busy}
               style={styles.backBtn}
             >
               <ArrowLeft
@@ -607,6 +685,32 @@ const ProfileSetupScreen = ({
                 ? t('profileSetup.edit_sub')
                 : t('profileSetup.create_sub')}
             </Text>
+
+            {/* ==================================================
+                PROFILE PHOTO
+            ================================================== */}
+
+            <View style={styles.photoBlock}>
+              <EditableProfilePhoto
+                uri={photoUri}
+                busy={savingPhoto}
+                disabled={busy}
+                onPicked={setPhotoChange}
+                onRemove={() => setPhotoChange(null)}
+                frameStyle={styles.photoFrame}
+                imageStyle={styles.photoImage}
+              />
+
+              <Text style={styles.photoTitle}>
+                {t(photoUri ? 'profilePhoto.edit' : 'profilePhoto.addOptional')}
+              </Text>
+
+              {photoChange !== undefined && (
+                <Text style={styles.photoNote}>
+                  {t('profilePhoto.pending')}
+                </Text>
+              )}
+            </View>
 
             {/* ==================================================
                 EMAIL
@@ -916,11 +1020,11 @@ const ProfileSetupScreen = ({
             <TouchableOpacity
               activeOpacity={0.9}
               onPress={handleContinue}
-              disabled={isLoading}
+              disabled={busy}
             >
               <LinearGradient
                 colors={
-                  isLoading
+                  busy
                     ? [
                         '#9BCDAE',
                         '#A9DDBA',
@@ -940,7 +1044,7 @@ const ProfileSetupScreen = ({
                 }}
                 style={styles.button}
               >
-                {isLoading ? (
+                {busy ? (
                   <>
                     <ActivityIndicator
                       size="small"
@@ -1049,6 +1153,42 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: '#D2DDD0',
+  },
+
+  photoBlock: {
+    alignItems: 'center',
+    marginTop: 16,
+    marginBottom: 4,
+  },
+
+  photoFrame: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    borderWidth: 3,
+    borderColor: '#DDF8E8',
+    overflow: 'hidden',
+  },
+
+  photoImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  photoTitle: {
+    marginTop: 10,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: GREEN,
+    textAlign: 'center',
+  },
+
+  photoNote: {
+    marginTop: 3,
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#7D8796',
+    textAlign: 'center',
   },
 
   heroImage: {

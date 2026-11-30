@@ -1,6 +1,11 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Check, MapPin } from 'lucide-react-native';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  MapPin,
+} from 'lucide-react-native';
 
 import { MARKET_COLORS as C, MARKET_SHADOW } from '../market/theme';
 import { formatPerKg, formatQuintal, isPrice } from '../../utils/mandiFormat';
@@ -13,6 +18,7 @@ import {useTranslation} from 'react-i18next';
 function MarketPriceRow({
   record,
   average,
+  top,
   best = false,
   selectMode = false,
   selected = false,
@@ -24,6 +30,14 @@ function MarketPriceRow({
       ? Math.round(record.modalPrice - average)
       : null;
   const hasRange = isPrice(record.minPrice) && isPrice(record.maxPrice);
+  // length of the bar: this price against the best one on this screen
+  const share =
+    isPrice(record.modalPrice) && isPrice(top) && top > 0
+      ? Math.min(1, Math.max(0.04, record.modalPrice / top))
+      : null;
+  const above = difference !== null && difference > 0;
+  const below = difference !== null && difference < 0;
+  const Arrow = above ? ArrowUp : ArrowDown;
 
   return (
     <TouchableOpacity
@@ -65,29 +79,52 @@ function MarketPriceRow({
         </View>
       </View>
 
+      {share !== null && (
+        <View style={styles.track}>
+          <View
+            style={[
+              styles.bar,
+              below && styles.barBelow,
+              { width: `${share * 100}%` },
+            ]}
+          />
+        </View>
+      )}
+
       <View style={styles.footer}>
+        {(above || below) && (
+          <View style={[styles.change, above ? styles.upBox : styles.downBox]}>
+            <Arrow
+              size={13}
+              color={above ? '#15803D' : '#B91C1C'}
+              strokeWidth={3.5}
+            />
+            <Text style={[styles.changeText, above ? styles.up : styles.down]}>
+              {formatQuintal(Math.abs(difference))}{' '}
+              {t(above ? 'mandiVisual.aboveAverage' : 'mandiVisual.belowAverage')}
+            </Text>
+          </View>
+        )}
         {!!record.variety && (
           <Text style={styles.variety} numberOfLines={1}>
             {record.variety}
           </Text>
         )}
-        {hasRange && (
-          <Text style={styles.footText}>
-            {formatQuintal(record.minPrice)} – {formatQuintal(record.maxPrice)}
-          </Text>
-        )}
-        {difference !== null && difference !== 0 && (
-          <Text
-            style={[styles.footText, difference > 0 ? styles.up : styles.down]}
-          >
-            {difference > 0 ? '▲' : '▼'} {formatQuintal(Math.abs(difference))}{' '}
-            {difference > 0 ? 'above' : 'below'} {t('marketPriceRow.average')}
-          </Text>
-        )}
       </View>
 
-      {!!record.arrivalDate && (
-        <Text style={styles.date}>{t('marketPriceRow.priceOf', {arrivalDate: record.arrivalDate})}</Text>
+      {(hasRange || !!record.arrivalDate) && (
+        <Text style={styles.date}>
+          {[
+            hasRange
+              ? `${formatQuintal(record.minPrice)} – ${formatQuintal(
+                  record.maxPrice,
+                )}`
+              : '',
+            record.arrivalDate,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
       )}
     </TouchableOpacity>
   );
@@ -96,6 +133,35 @@ function MarketPriceRow({
 export default memo(MarketPriceRow);
 
 const styles = StyleSheet.create({
+  price: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: C.dark,
+    letterSpacing: -0.4,
+  },
+  perKg: { fontSize: 13, fontWeight: '900', color: C.green, marginTop: 2 },
+  track: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#E8EEEA',
+    marginTop: 11,
+    overflow: 'hidden',
+  },
+  bar: { height: 10, borderRadius: 5, backgroundColor: C.green },
+  barBelow: { backgroundColor: '#F59E0B' },
+  change: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  upBox: { backgroundColor: '#DCFCE7' },
+  downBox: { backgroundColor: '#FEE2E2' },
+  changeText: { fontSize: 11.5, fontWeight: '900' },
+  up: { color: '#15803D' },
+  down: { color: '#B91C1C' },
   card: {
     backgroundColor: C.white,
     borderRadius: 20,
@@ -136,15 +202,8 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
   place: { flex: 1, fontSize: 12, fontWeight: '600', color: C.muted },
   priceBox: { alignItems: 'flex-end' },
-  price: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: C.dark,
-    letterSpacing: -0.4,
-  },
   priceBest: { color: C.green },
   unit: { fontSize: 10, fontWeight: '700', color: C.muted },
-  perKg: { fontSize: 12, fontWeight: '800', color: C.text, marginTop: 2 },
   footer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -162,8 +221,5 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: 'hidden',
   },
-  footText: { fontSize: 11.5, fontWeight: '700', color: C.muted },
-  up: { color: C.green },
-  down: { color: C.red },
   date: { fontSize: 10.5, fontWeight: '600', color: C.muted, marginTop: 6 },
 });

@@ -1,5 +1,6 @@
 import {useEffect, useMemo} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
+import {useTranslation} from 'react-i18next';
 
 import {fetchMarketMeta} from '../../redux/slices/marketSlice';
 
@@ -17,16 +18,35 @@ export default function useMarketMeta() {
     }
   }, [dispatch, meta.categories.length, metaLoading, metaError]);
 
+  const {t} = useTranslation();
+
+  // livestock categories are translated in the app
+  const categories = useMemo(
+    () =>
+      meta.categories.map(category =>
+        category.kind === 'LIVESTOCK'
+          ? {
+              ...category,
+              label: t(`livestock.categories.${category.key}`, {
+                defaultValue: category.label,
+              }),
+            }
+          : category,
+      ),
+    [meta.categories, t],
+  );
+
   const categoryLabels = useMemo(
     () =>
       Object.fromEntries(
-        meta.categories.map(category => [category.key, category.label]),
+        categories.map(category => [category.key, category.label]),
       ),
-    [meta.categories],
+    [categories],
   );
 
   return {
     ...meta,
+    categories,
     categoryLabels,
     metaLoading,
     metaError,

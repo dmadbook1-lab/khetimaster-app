@@ -2,6 +2,9 @@ const API_ENDPOINTS = {
   SEND_OTP: '/api/auth/send-otp',
   VERIFY_OTP: '/api/auth/verify-otp',
   COMPLETE_PROFILE: '/api/auth/complete-profile',
+  // PUT {avatar} / DELETE
+  AVATAR: '/api/auth/avatar',
+
   UPDATE_PROFILE: 'api/auth/update-profile',
   REFRESH_TOKEN: '/api/auth/refresh',
   ME: '/api/auth/me',
@@ -11,7 +14,12 @@ const API_ENDPOINTS = {
   ARTICLE_STATS: '/api/articles/stats',
   REFRESH_ARTICLES: '/api/articles/refresh',
 
-  // Government schemes catalogue
+  /*
+  |--------------------------------------------------------------------------
+  | GOVERNMENT SCHEMES
+  |--------------------------------------------------------------------------
+  */
+
   SCHEMES: '/api/schemes',
   SCHEMES_STATS: '/api/schemes/stats',
 
@@ -66,8 +74,42 @@ const API_ENDPOINTS = {
   ADVISORY_ACTIVITY_PROGRESS: (advisoryId, activityType) =>
     `/api/advisory/activity/${advisoryId}/${activityType}`,
 
+  /*
+  |--------------------------------------------------------------------------
+  | SOIL TESTS
+  |--------------------------------------------------------------------------
+  */
 
+  SOIL_TESTS: '/api/soil-tests',
+  SOIL_TESTS_MINE: '/api/soil-tests/my',
+  SOIL_TEST_BY_ID: testId => `/api/soil-tests/${testId}`,
+  SOIL_TEST_REFRESH: testId => `/api/soil-tests/${testId}/refresh`,
 
+  /*
+  |--------------------------------------------------------------------------
+  | DELIVERY
+  |--------------------------------------------------------------------------
+  */
+
+  DELIVERY_PARTNERS: '/api/delivery/partners',
+  DELIVERY_PARTNERS_META: '/api/delivery/partners/meta',
+  DELIVERY_PARTNER_BY_ID: partnerId =>
+    `/api/delivery/partners/${partnerId}`,
+  DELIVERY_MY_PARTNER: '/api/delivery/partners/me',
+  DELIVERY_PARTNER_ONLINE: '/api/delivery/partners/me/online',
+  DELIVERY_PARTNER_LOCATION: '/api/delivery/partners/me/location',
+  DELIVERY_PARTNER_ACTIVATE: '/api/delivery/partners/me/activate',
+
+  DELIVERY_BOOKINGS: '/api/delivery/bookings',
+  DELIVERY_BOOKING_QUOTE: '/api/delivery/bookings/quote',
+  DELIVERY_MY_BOOKINGS: '/api/delivery/bookings/my-bookings',
+  DELIVERY_BOOKING_REQUESTS: '/api/delivery/bookings/requests',
+  DELIVERY_BOOKING_BY_ID: bookingId =>
+    `/api/delivery/bookings/${bookingId}`,
+  DELIVERY_BOOKING_ACTION: (bookingId, action) =>
+    `/api/delivery/bookings/${bookingId}/${action}`,
+  DELIVERY_BOOKING_REVIEW: bookingId =>
+    `/api/delivery/bookings/${bookingId}/review`,
 
    /*
   |--------------------------------------------------------------------------

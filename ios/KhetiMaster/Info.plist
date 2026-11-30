@@ -37,9 +37,9 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
 	<key>NSCameraUsageDescription</key>
-	<string>KhetiMaster uses the camera so you can photograph your crop and ask AI Guru what is wrong.</string>
+	<string>KhetiMaster uses the camera so you can take photos, such as your profile picture or a photo of your crop for AI Guru.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>KhetiMaster lets you choose a crop photo to ask AI Guru about.</string>
+	<string>KhetiMaster lets you choose photos, such as your profile picture or a crop photo to ask AI Guru about.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>KhetiMaster uses your microphone to listen for voice commands.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

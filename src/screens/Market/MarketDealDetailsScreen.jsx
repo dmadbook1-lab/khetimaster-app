@@ -45,6 +45,7 @@ import {
   MARKET_COLORS as C,
   MARKET_SHADOW,
 } from '../../components/market/theme';
+import { getKindMeta } from '../../components/market/kinds';
 import { MARKET_ROUTES } from '../../constants/marketRoutes';
 import {
   fetchMarketDealById,
@@ -493,6 +494,8 @@ export default function MarketDealDetailsScreen({ navigation, route }) {
             <View style={styles.imageBox}>
               {image ? (
                 <Image source={{ uri: image }} style={styles.image} />
+              ) : snapshot.kind === 'LIVESTOCK' ? (
+                <Image source={getKindMeta('LIVESTOCK').image} style={styles.image} />
               ) : snapshot.kind === 'EQUIPMENT' ? (
                 <Tractor size={24} color={C.green} />
               ) : (
@@ -561,7 +564,11 @@ export default function MarketDealDetailsScreen({ navigation, route }) {
 
             <View style={styles.partyRow}>
               <View style={styles.avatar}>
-                <User size={20} color={C.green} />
+                {counterparty?.avatar ? (
+                  <Image source={{ uri: counterparty.avatar }} style={styles.avatarImage} />
+                ) : (
+                  <User size={20} color={C.green} />
+                )}
               </View>
               <View style={styles.flex}>
                 <Text style={styles.partyName}>
@@ -824,7 +831,9 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 4,
   },
+  avatarImage: { width: '100%', height: '100%' },
   avatar: {
+    overflow: 'hidden',
     width: 44,
     height: 44,
     borderRadius: 14,

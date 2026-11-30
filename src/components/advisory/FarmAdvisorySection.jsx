@@ -194,6 +194,7 @@ export default function FarmAdvisorySection({farm, language: languageProp}) {
             activities={advisory.activitiesToDo || []}
             progressSaving={progressSaving}
             onProgress={handleProgress}
+            temperature={conditions?.current?.temp}
           />
 
           <GrowthJourneyCard

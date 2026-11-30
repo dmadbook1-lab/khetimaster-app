@@ -60,6 +60,7 @@ import {
 import { STATUS_META, isAcceptedStatus } from '../../utils/doctorFormat';
 import {useTranslation} from 'react-i18next';
 import i18n from 'i18next';
+import HubCard from '../../components/common/HubCard';
 import VoiceActionButton from '../../components/voice/VoiceActionButton';
 import VoiceFlowOverlay from '../../components/voice/VoiceFlowOverlay';
 import useDoctorVoiceFlow from '../../components/voice/flows/useDoctorVoiceFlow';
@@ -219,77 +220,52 @@ export default function DoctorHomeScreen({ navigation }) {
 
         <View style={styles.body}>
           {/* QUICK ACTIONS */}
-          <View style={styles.ctaGrid}>
-            <TouchableOpacity
-              activeOpacity={0.88}
-              style={styles.shortcut}
-              onPress={() => openList({})}
-            >
-              <View style={[styles.shortcutIcon, styles.iconTeal]}>
-                <BookUser size={19} color={C.teal} />
-              </View>
-              <Text style={styles.shortcutTitle}>{t('doctorHome.bookDoctor')}</Text>
-              <Text style={styles.shortcutText}>{t('doctorHome.browseAllDoctors')}</Text>
-            </TouchableOpacity>
+        <View style={styles.ctaGrid}>
+          <HubCard
+            theme="green"
+            icon={BookUser}
+            title={t('doctorHome.bookDoctor')}
+            text={t('doctorHome.browseAllDoctors')}
+            onPress={() => openList({})}
+          />
 
-            <TouchableOpacity
-              activeOpacity={0.88}
-              style={styles.shortcut}
-              onPress={() => navigation.navigate(DOCTOR_ROUTES.MY_CONSULTATIONS)}
-            >
-              <View style={[styles.shortcutIcon, styles.iconBlue]}>
-                <CalendarCheck size={19} color={C.blue} />
-              </View>
-              <Text style={styles.shortcutTitle}>{t('doctorHome.myConsultations')}</Text>
-              <Text style={styles.shortcutText}>{t('doctorHome.yourBookings')}</Text>
-            </TouchableOpacity>
+          <HubCard
+            theme="blue"
+            icon={CalendarCheck}
+            title={t('doctorHome.myConsultations')}
+            text={t('doctorHome.yourBookings')}
+            onPress={() => navigation.navigate(DOCTOR_ROUTES.MY_CONSULTATIONS)}
+          />
 
-            <TouchableOpacity
-              activeOpacity={0.88}
-              style={styles.shortcut}
-              onPress={() => openList({ nearMe: !!nearDistrict })}
-            >
-              <View style={[styles.shortcutIcon, styles.iconRed]}>
-                <MapPin size={19} color="#DC2626" />
-              </View>
-              <Text style={styles.shortcutTitle}>{t('doctorHome.doctorsNearYou')}</Text>
-              <Text style={styles.shortcutText} numberOfLines={1}>
-                {nearDistrict
-                  ? t('doctorHome.inDistrict', { district: nearDistrict })
-                  : t('doctorHome.inYourDistrict')}
-              </Text>
-            </TouchableOpacity>
+          <HubCard
+            theme="teal"
+            icon={MapPin}
+            title={t('doctorHome.doctorsNearYou')}
+            text={
+              nearDistrict
+                ? t('doctorHome.inDistrict', { district: nearDistrict })
+                : t('doctorHome.inYourDistrict')
+            }
+            onPress={() => openList({ nearMe: !!nearDistrict })}
+          />
 
-            <TouchableOpacity
-              activeOpacity={0.9}
-              style={styles.joinCtaWrap}
-              onPress={() => navigation.navigate(DOCTOR_ROUTES.DASHBOARD)}
-            >
-              <LinearGradient
-                colors={['#F7B733', '#E8890C']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.joinCta}
-              >
-                <View style={styles.joinCtaIcon}>
-                  <Stethoscope size={19} color="#A25200" />
-                </View>
-                <Text style={styles.joinCtaTitle}>
-                  {isDoctor ? t('doctorHome.doctorDashboard') : t('doctorHome.areYouADoctor')}
-                </Text>
-                <View style={styles.joinCtaLink}>
-                  <Text style={styles.joinCtaLinkText}>
-                    {isDoctor
-                      ? pendingRequests
-                        ? t('doctorHome.newCount', { count: pendingRequests })
-                        : t('doctorHome.viewAll')
-                      : t('doctorHome.joinFree')}
-                  </Text>
-                  <ArrowRight size={13} color="#3A2400" strokeWidth={2.8} />
-                </View>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
+          <HubCard
+            theme="amber"
+            icon={Stethoscope}
+            title={
+              isDoctor ? t('doctorHome.doctorDashboard') : t('doctorHome.areYouADoctor')
+            }
+            text={
+              isDoctor
+                ? pendingRequests
+                  ? t('doctorHome.newCount', { count: pendingRequests })
+                  : t('doctorHome.viewAll')
+                : t('doctorHome.joinFree')
+            }
+            badge={isDoctor ? pendingRequests : 0}
+            onPress={() => navigation.navigate(DOCTOR_ROUTES.DASHBOARD)}
+          />
+        </View>
 
         <VoiceActionButton
           label={t('voiceFlow.button.doctor')}
@@ -517,50 +493,6 @@ const styles = StyleSheet.create({
   },
 
   ctaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 18 },
-  shortcut: {
-    width: '47.8%',
-    flexGrow: 1,
-    borderRadius: 22,
-    backgroundColor: C.white,
-    padding: 15,
-    minHeight: 124,
-    ...CARE_SHADOW,
-  },
-  shortcutIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconTeal: { backgroundColor: C.tealSoft },
-  iconBlue: { backgroundColor: '#EAF1FF' },
-  iconRed: { backgroundColor: '#FDECEC' },
-  shortcutTitle: { marginTop: 'auto', fontSize: 15, fontWeight: '900', color: C.ink },
-  shortcutText: { fontSize: 11, fontWeight: '600', color: C.muted, marginTop: 2 },
-  joinCtaWrap: { width: '47.8%', flexGrow: 1, borderRadius: 22, ...CARE_SHADOW },
-  joinCta: { flex: 1, borderRadius: 22, padding: 15, minHeight: 124 },
-  joinCtaIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  joinCtaTitle: { marginTop: 'auto', color: '#2E1C00', fontSize: 15, fontWeight: '900' },
-  joinCtaLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  joinCtaLinkText: { color: '#3A2400', fontSize: 11, fontWeight: '900' },
 
   typeRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
   typeWrap: { flex: 1, borderRadius: 24, ...CARE_SHADOW },

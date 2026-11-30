@@ -420,7 +420,9 @@ export default function VoiceAssistantModal({
         if (intent === 'question') {
           command = { type: 'unknown', transcript: spoken };
         } else if (intent) {
-          command = navigateCommand(intent) || command;
+          // keep the animal heard locally if AI picked the same screen
+          const params = command.id === intent ? command.params : undefined;
+          command = navigateCommand(intent, params && { params }) || command;
         }
       }
 

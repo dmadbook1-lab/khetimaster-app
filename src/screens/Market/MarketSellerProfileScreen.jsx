@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import {
+  Image, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BadgeCheck, MapPin, Star, User } from 'lucide-react-native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -82,7 +83,11 @@ export default function MarketSellerProfileScreen({ navigation, route }) {
       <MarketHero gradient="forest" onBack={() => navigation.goBack()}>
         <View style={styles.profileTop}>
           <View style={styles.avatar}>
-            <User size={32} color={C.green} />
+            {seller.avatar ? (
+              <Image source={{ uri: seller.avatar }} style={styles.avatarImage} />
+            ) : (
+              <User size={32} color={C.green} />
+            )}
           </View>
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={2}>
@@ -204,7 +209,9 @@ const styles = StyleSheet.create({
     gap: 14,
     marginTop: 18,
   },
+  avatarImage: { width: '100%', height: '100%' },
   avatar: {
+    overflow: 'hidden',
     width: 72,
     height: 72,
     borderRadius: 24,

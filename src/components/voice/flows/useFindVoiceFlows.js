@@ -4,6 +4,7 @@ import { useStore } from 'react-redux';
 import { useLocation } from '../../../context/LocationContext';
 import { getNurseryPlantsApi } from '../../../api/nurseryApi';
 import { getMarketListingsApi } from '../../../api/marketApi';
+import { getMandiRatesApi } from '../../../api/mandiApi';
 import { addToNurseryCart } from '../../../redux/slices/nurseryCartSlice';
 import { NURSERY_ROUTES } from '../../../constants/nurseryRoutes';
 import { MARKET_ROUTES } from '../../../constants/marketRoutes';
@@ -14,10 +15,16 @@ import {
   withDistances,
 } from '../../../utils/warehouseData';
 import { formatRupees } from '../../../utils/marketFormat';
+import { MANDI_ROUTES } from '../../../constants/mandiRoutes';
+import { fetchMandiCrops } from '../../../redux/slices/mandiSlice';
+import { scopeParams } from '../../../utils/mandiFormat';
+import { findMandiCrop } from '../../../utils/voiceMandiCrop';
+import { findLivestockInSpeech } from '../../../utils/voiceIntentMatcher';
 import {
   apiMessage,
   t,
   useVoiceLanguage,
+  vOpt,
 } from './flowHelpers';
 
 /*
@@ -155,14 +162,23 @@ export function useMarketVoiceFlow(navigation) {
           emptyGoTo: 'query',
           emptyPrompt: () => t('voiceFlow.market.noListings'),
           options: async answers => {
+            // listing titles can be in any language, so a spoken animal
+            // searches by category instead of by words
+            const animal = findLivestockInSpeech(answers.query || '');
             const response = await getMarketListingsApi({
-              search: answers.query,
+              ...(animal
+                ? { kind: 'LIVESTOCK', category: animal.category }
+                : { search: answers.query }),
               limit: 5,
             });
             return (response?.listings || []).map(listing => ({
               value: listing,
               label: listing.title,
-              spoken: listing.title,
+              // for animals the price helps tell similar listings apart
+              spoken:
+                listing.kind === 'LIVESTOCK'
+                  ? `${listing.title}, ${formatRupees(listing.pricePerUnit)}`
+                  : listing.title,
             }));
           },
           prompt: () => t('voiceFlow.market.askListing'),
@@ -187,6 +203,139 @@ export function useMarketVoiceFlow(navigation) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [language, navigation],
   );
+}
+
+/* MANDI RATES: say a crop -> hear today's price -> open its markets */
+
+// crops offered as tap answers before anything is said
+const MANDI_QUICK_CROPS = [
+  'onion', 'tomato', 'potato', 'soybean', 'cotton', 'wheat', 'tur', 'chana',
+];
+
+export function useMandiVoiceFlow(navigation) {
+  const language = useVoiceLanguage();
+  const store = useStore();
+
+  return useMemo(() => {
+    const loadCrops = async () => {
+      if (!store.getState().mandi.crops.length) {
+        await store.dispatch(fetchMandiCrops());
+      }
+      return store.getState().mandi.crops;
+    };
+
+    // filled by the step's options(), read by parse()
+    let crops = [];
+
+    /*
+     * The farmer's district first, then the state, then all India, so a
+     * crop that was not traded nearby today still gets an answer.
+     */
+    const findPrice = async cropId => {
+      const location = store.getState().mandi.location;
+      const scopes = [
+        scopeParams('district', location),
+        scopeParams('state', location),
+        {},
+      ];
+      const tried = new Set();
+
+      for (const scope of scopes) {
+        const key = JSON.stringify(scope);
+        if (tried.has(key)) continue;
+        tried.add(key);
+
+        const response = await getMandiRatesApi({
+          crop: cropId,
+          ...scope,
+          limit: 1,
+        });
+        const price = response?.summary?.averageModalPrice;
+
+        if (price > 0) {
+          return {
+            price,
+            isToday: response.isToday,
+            place: scope.district || scope.state || t('mandiHome.allIndia'),
+          };
+        }
+      }
+
+      return null;
+    };
+
+    return {
+      id: 'mandi',
+      title: t('voiceFlow.mandi.title'),
+      noConfirm: true,
+
+      steps: [
+        {
+          key: 'crop',
+          title: t('voiceFlow.mandi.crop'),
+          type: 'custom',
+          options: async () => {
+            crops = await loadCrops();
+            const recent = store.getState().mandi.recentCrops.map(c => c.id);
+            const ids = [...new Set([...recent, ...MANDI_QUICK_CROPS])];
+
+            return ids
+              .map(id => crops.find(crop => crop.id === id))
+              .filter(Boolean)
+              .slice(0, 8)
+              .map(crop => ({ value: crop, label: vOpt(crop.name) }));
+          },
+          emptyPrompt: () => t('voiceFlow.mandi.noCrops'),
+          parse: text => findMandiCrop(text, crops, vOpt),
+          prompt: () => t('voiceFlow.mandi.askCrop'),
+          label: crop => vOpt(crop.name),
+        },
+      ],
+
+      summary: () => '',
+
+      submit: async ({ crop }) => {
+        const name = vOpt(crop.name);
+        const openCrop = () =>
+          navigation.navigate(MANDI_ROUTES.CROP, {
+            cropId: crop.id,
+            cropName: crop.name,
+          });
+        const done = message => ({
+          ok: true,
+          message,
+          doneLabel: t('voiceFlow.mandi.seeMarkets'),
+          onDone: openCrop,
+        });
+
+        try {
+          const found = await findPrice(crop.id);
+
+          if (!found) {
+            return done(t('voiceFlow.mandi.noPrice', { name }));
+          }
+
+          return done(
+            t(
+              found.isToday === false
+                ? 'voiceFlow.mandi.latestPrice'
+                : 'voiceFlow.mandi.todayPrice',
+              {
+                name,
+                place: found.place,
+                quintal: Math.round(found.price),
+                kg: Math.round(found.price / 10) / 10,
+              },
+            ),
+          );
+        } catch {
+          // the price could not be read: the crop page can still try
+          return done(t('voiceFlow.mandi.openPrices', { name }));
+        }
+      },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, navigation, store]);
 }
 
 /* WAREHOUSE: say a place or name -> pick -> open it */

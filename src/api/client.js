@@ -1,5 +1,7 @@
 import axios from 'axios';
 import { API_BASE_URL } from '@env';
+import i18next from 'i18next';
+import { normalizeLanguageCode } from '../utils/languageUtils';
 import {
   getAccessToken,
   getRefreshToken,
@@ -22,6 +24,10 @@ apiClient.interceptors.request.use(
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
+    // lets the backend answer in the app language (advisory, farm changes)
+    config.headers['Accept-Language'] = normalizeLanguageCode(
+      i18next.resolvedLanguage || i18next.language,
+    );
     return config;
   },
   error => Promise.reject(error),

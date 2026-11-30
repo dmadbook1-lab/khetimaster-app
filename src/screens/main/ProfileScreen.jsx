@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Dimensions,
   StatusBar,
-  Image,
   Alert,
   Linking,
   Platform,
@@ -18,6 +17,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 
 import { logout, selectProfileCompleted } from '../../redux/slices/authSlice';
+import { EditableProfilePhoto } from '../../components/profile/ProfilePhotoSheet';
+import useProfilePhoto from '../../components/profile/useProfilePhoto';
 import BottomTabBar, { useBottomTabBarInset } from '../../common/BottomTabBar';
 import useAccountSummary from '../../common/useAccountSummary';
 import { getLanguageLabel } from '../../utils/languageUtils';
@@ -106,6 +107,7 @@ export default function ProfileScreen({ navigation }) {
   } = useAccountSummary();
 
   const [loggingOut, setLoggingOut] = useState(false);
+  const photo = useProfilePhoto();
 
   /*
   |--------------------------------------------------------------------------
@@ -115,7 +117,6 @@ export default function ProfileScreen({ navigation }) {
 
   const profileName = user?.fullName || user?.name || t('common.farmer');
   const phoneNumber = user?.phoneNumber || user?.phone || '';
-  const profileImage = user?.profileImage || user?.profilePicture || null;
   const memberSince = user?.createdAt
     ? new Date(user.createdAt).getFullYear()
     : null;
@@ -380,17 +381,14 @@ export default function ProfileScreen({ navigation }) {
           <View style={styles.heroDecorCircleOne} />
           <View style={styles.heroDecorCircleTwo} />
 
-          <View style={styles.avatarWrapper}>
-            <Image
-              source={
-                profileImage
-                  ? { uri: profileImage }
-                  : require('../../assets/images/farmerr.jpg')
-              }
-              style={styles.avatar}
-              resizeMode="cover"
-            />
-          </View>
+          <EditableProfilePhoto
+            uri={photo.uri}
+            busy={photo.busy}
+            onPicked={photo.change}
+            onRemove={photo.remove}
+            frameStyle={styles.avatarWrapper}
+            imageStyle={styles.avatar}
+          />
 
           <Text numberOfLines={1} style={styles.profileName}>
             {profileName}

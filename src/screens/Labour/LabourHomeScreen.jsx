@@ -12,11 +12,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-  ArrowRight,
-  ArrowUpDown,
   BookUser,
   CalendarCheck,
   Inbox,
@@ -45,6 +42,7 @@ import {
   MARKET_SHADOW_STRONG,
 } from '../../components/market/theme';
 import LabourerCard from '../../components/labour/LabourerCard';
+import HubCard from '../../components/common/HubCard';
 import VoiceActionButton from '../../components/voice/VoiceActionButton';
 import VoiceFlowOverlay from '../../components/voice/VoiceFlowOverlay';
 import useLabourVoiceFlow from '../../components/voice/flows/useLabourVoiceFlow';
@@ -61,6 +59,7 @@ import {
 import {useTranslation} from 'react-i18next';
 import i18n from 'i18next';
 import { tOpt } from '../../utils/tOpt';
+import { SortButton, ToggleChip } from '../../components/common/FilterControls';
 
 const SORTS = [
   { key: 'rating', get label() {
@@ -272,91 +271,54 @@ export default function LabourHomeScreen({ navigation }) {
       <View style={styles.section}>
         {/* QUICK ACTIONS */}
         <View style={styles.ctaGrid}>
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="green"
+            icon={BookUser}
+            title={t('labourHome.bookLabour')}
+            text={t('labourHome.browseAllWorkers')}
             onPress={() => navigation.navigate(LABOUR_ROUTES.ALL)}
-          >
-            <View
-              style={[styles.shortcutIcon, { backgroundColor: C.lightGreen }]}
-            >
-              <BookUser size={19} color={C.green} />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('labourHome.bookLabour')}</Text>
-            <Text style={styles.shortcutText}>{t('labourHome.browseAllWorkers')}</Text>
-          </TouchableOpacity>
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="blue"
+            icon={CalendarCheck}
+            title={t('labourHome.myBookings')}
+            text={t('labourHome.workersYouHired')}
             onPress={() => navigation.navigate(LABOUR_ROUTES.MY_BOOKINGS)}
-          >
-            <View
-              style={[styles.shortcutIcon, { backgroundColor: C.lightBlue }]}
-            >
-              <CalendarCheck size={19} color={C.blue} />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('labourHome.myBookings')}</Text>
-            <Text style={styles.shortcutText}>{t('labourHome.workersYouHired')}</Text>
-          </TouchableOpacity>
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
-            onPress={() => navigation.navigate(LABOUR_ROUTES.NEARBY)}
-          >
-            <View
-              style={[styles.shortcutIcon, { backgroundColor: '#FDECEC' }]}
-            >
-              <MapPin size={19} color="#DC2626" />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('labourHome.findNearbyLabour')}</Text>
-            <Text style={styles.shortcutText}>
-              {nearDistrict
+          <HubCard
+            theme="teal"
+            icon={MapPin}
+            title={t('labourHome.findNearbyLabour')}
+            text={
+              nearDistrict
                 ? t('labourHome.inYourDistrict', { nearDistrict })
-                : t('labourHome.inYourDistrictGeneric')}
-            </Text>
-          </TouchableOpacity>
+                : t('labourHome.inYourDistrictGeneric')
+            }
+            onPress={() => navigation.navigate(LABOUR_ROUTES.NEARBY)}
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            style={styles.workCtaWrap}
+          <HubCard
+            theme="amber"
+            icon={hasWorkerProfile ? Inbox : Users}
+            title={
+              hasWorkerProfile ? t('labourHome.workRequests') : t('labourHome.lookingForWork')
+            }
+            text={
+              hasWorkerProfile
+                ? pendingRequests
+                  ? t('labourHome.new', { pendingRequests })
+                  : t('labourHome.viewAll')
+                : t('labourHome.registerFree')
+            }
+            badge={hasWorkerProfile ? pendingRequests : 0}
             onPress={() =>
               navigation.navigate(
-                hasWorkerProfile
-                  ? LABOUR_ROUTES.REQUESTS
-                  : LABOUR_ROUTES.MY_PROFILE,
+                hasWorkerProfile ? LABOUR_ROUTES.REQUESTS : LABOUR_ROUTES.MY_PROFILE,
               )
             }
-          >
-            <LinearGradient
-              colors={['#F7B733', '#E8890C']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.workCta}
-            >
-              <View style={styles.workIcon}>
-                {hasWorkerProfile ? (
-                  <Inbox size={19} color="#A25200" />
-                ) : (
-                  <Users size={19} color="#A25200" />
-                )}
-              </View>
-              <Text style={styles.workTitle}>
-                {hasWorkerProfile ? t('labourHome.workRequests') : t('labourHome.lookingForWork')}
-              </Text>
-              <View style={styles.workLink}>
-                <Text style={styles.workLinkText}>
-                  {hasWorkerProfile
-                    ? pendingRequests
-                      ? t('labourHome.new', {pendingRequests})
-                      : t('labourHome.viewAll')
-                    : t('labourHome.registerFree')}
-                </Text>
-                <ArrowRight size={13} color="#3A2400" strokeWidth={2.8} />
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
+          />
         </View>
 
         <VoiceActionButton
@@ -439,28 +401,18 @@ export default function LabourHomeScreen({ navigation }) {
             </Text>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.sortButton}
+          <SortButton
+            label={sort.label}
             onPress={() => setSortIndex(index => (index + 1) % SORTS.length)}
-          >
-            <ArrowUpDown size={14} color={C.green} />
-            <Text style={styles.sortText}>{sort.label}</Text>
-          </TouchableOpacity>
+          />
         </View>
 
         {!!nearDistrict && (
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <ToggleChip
+            label={t('labourHome.onlyNear', {nearDistrict})}
+            active={nearMe}
             onPress={() => setNearMe(value => !value)}
-            style={[styles.toggleChip, nearMe && styles.toggleChipActive]}
-          >
-            <Text
-              style={[styles.toggleText, nearMe && styles.toggleTextActive]}
-            >
-              {t('labourHome.onlyNear', {nearDistrict})}
-            </Text>
-          </TouchableOpacity>
+          />
         )}
         <View style={styles.headerEnd} />
       </View>
@@ -571,67 +523,6 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 18,
   },
-  shortcut: {
-    width: '47.8%',
-    flexGrow: 1,
-    borderRadius: 22,
-    backgroundColor: C.white,
-    padding: 15,
-    minHeight: 124,
-    ...MARKET_SHADOW,
-  },
-  shortcutIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shortcutTitle: {
-    marginTop: 'auto',
-    fontSize: 15,
-    fontWeight: '900',
-    color: C.dark,
-  },
-  shortcutText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: C.muted,
-    marginTop: 2,
-  },
-  workCtaWrap: {
-    width: '47.8%',
-    flexGrow: 1,
-    borderRadius: 22,
-    ...MARKET_SHADOW,
-  },
-  workCta: { flex: 1, borderRadius: 22, padding: 15, minHeight: 124 },
-  workIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  workTitle: {
-    marginTop: 'auto',
-    color: '#2E1C00',
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  workLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  workLinkText: { color: '#3A2400', fontSize: 11, fontWeight: '900' },
 
   sectionTitle: {
     marginTop: 24,
@@ -715,34 +606,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: C.muted,
   },
-  sortButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: C.lightGreen,
-  },
-  sortText: { fontSize: 11, fontWeight: '900', color: C.green },
-  toggleChip: {
-    alignSelf: 'flex-start',
-    marginTop: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#C3CDC7',
-    backgroundColor: C.white,
-  },
-  toggleChipActive: {
-    borderStyle: 'solid',
-    borderColor: C.blue,
-    backgroundColor: C.lightBlue,
-  },
-  toggleText: { fontSize: 11, fontWeight: '800', color: C.muted },
-  toggleTextActive: { color: C.blue },
   headerEnd: { height: 14 },
   footerLoader: { marginVertical: 16 },
 });

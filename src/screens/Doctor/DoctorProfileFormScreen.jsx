@@ -41,7 +41,7 @@ import {
   CareField,
   CareInput,
 } from '../../components/doctor/CareBits';
-import { CARE as C } from '../../components/doctor/careTheme';
+import { CARE as C, CARE_SHADOW } from '../../components/doctor/careTheme';
 import DoctorAvatar from '../../components/doctor/DoctorAvatar';
 import useDoctorMeta from '../../components/doctor/useDoctorMeta';
 import FeedbackModal, {
@@ -383,6 +383,7 @@ export default function DoctorProfileFormScreen({ navigation, route }) {
                         style={[
                           styles.typeCard,
                           selected && {
+                            borderWidth: 2,
                             borderColor: color,
                             backgroundColor: bg,
                           },
@@ -390,9 +391,12 @@ export default function DoctorProfileFormScreen({ navigation, route }) {
                         ]}
                       >
                         <View
-                          style={[styles.typeIcon, { backgroundColor: bg }]}
+                          style={[
+                            styles.typeIcon,
+                            { backgroundColor: selected ? color : bg },
+                          ]}
                         >
-                          <Icon size={22} color={color} />
+                          <Icon size={22} color={selected ? C.white : color} />
                         </View>
                         <Text style={styles.typeTitle}>{type.label}</Text>
                         <Text style={styles.typeText}>{type.for}</Text>
@@ -820,6 +824,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: C.border,
     backgroundColor: C.white,
+    ...CARE_SHADOW,
   },
   typeCardError: { borderColor: C.red },
   typeIcon: {

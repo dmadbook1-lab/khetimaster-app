@@ -52,6 +52,7 @@ import {
   vehicleStyle,
 } from '../../components/delivery/vehicles';
 import useDeliveryMeta from '../../components/delivery/useDeliveryMeta';
+import HubCard from '../../components/common/HubCard';
 import VoiceActionButton from '../../components/voice/VoiceActionButton';
 import VoiceFlowOverlay from '../../components/voice/VoiceFlowOverlay';
 import useDeliveryVoiceFlow from '../../components/voice/flows/useDeliveryVoiceFlow';
@@ -353,83 +354,63 @@ export default function DeliveryHomeScreen({navigation}) {
 
         {/* QUICK ACTIONS */}
         <View style={styles.ctaGrid}>
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="green"
+            icon={BookUser}
+            title={t('delivery.home.bookDelivery')}
+            text={t('delivery.home.browseDrivers')}
             onPress={() => {
               setScope('district');
               scrollToResults();
-            }}>
-            <View style={[styles.shortcutIcon, {backgroundColor: C.lightGreen}]}>
-              <BookUser size={19} color={C.green} />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('delivery.home.bookDelivery')}</Text>
-            <Text style={styles.shortcutText}>{t('delivery.home.browseDrivers')}</Text>
-          </TouchableOpacity>
+            }}
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
-            onPress={() => navigation.navigate(DELIVERY_ROUTES.MY_DELIVERIES)}>
-            <View style={[styles.shortcutIcon, {backgroundColor: C.lightBlue}]}>
-              <Package size={19} color={C.blue} />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('delivery.home.myDeliveries')}</Text>
-            <Text style={styles.shortcutText}>{t('delivery.home.myDeliveriesSub')}</Text>
-          </TouchableOpacity>
+          <HubCard
+            theme="blue"
+            icon={Package}
+            title={t('delivery.home.myDeliveries')}
+            text={t('delivery.home.myDeliveriesSub')}
+            onPress={() => navigation.navigate(DELIVERY_ROUTES.MY_DELIVERIES)}
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.88}
-            style={styles.shortcut}
+          <HubCard
+            theme="teal"
+            icon={MapPin}
+            title={t('delivery.home.driversNearYou')}
+            text={
+              pickupDistrict
+                ? t('delivery.home.onlineInDistrict', { district: pickupDistrict })
+                : t('delivery.home.onlineNearYou')
+            }
             onPress={() => {
               setScope('district');
               setOnlineOnly(true);
               scrollToResults();
-            }}>
-            <View style={[styles.shortcutIcon, {backgroundColor: '#FDECEC'}]}>
-              <MapPin size={19} color="#DC2626" />
-            </View>
-            <Text style={styles.shortcutTitle}>{t('delivery.home.driversNearYou')}</Text>
-            <Text style={styles.shortcutText} numberOfLines={1}>
-              {pickupDistrict
-                ? t('delivery.home.onlineInDistrict', {district: pickupDistrict})
-                : t('delivery.home.onlineNearYou')}
-            </Text>
-          </TouchableOpacity>
+            }}
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            style={styles.driverCtaWrap}
+          <HubCard
+            theme="amber"
+            icon={Truck}
+            title={
+              isDriver ? t('delivery.home.driverMode') : t('delivery.home.becomeDriver')
+            }
+            text={
+              isDriver
+                ? myPartner?.pendingRequests
+                  ? t('delivery.home.newRequests', { count: myPartner.pendingRequests })
+                  : myPartner?.isOnline
+                  ? t('delivery.home.youAreOnline')
+                  : t('delivery.home.youAreOffline')
+                : t('delivery.home.earnWithVehicle')
+            }
+            badge={isDriver ? myPartner?.pendingRequests : 0}
             onPress={() =>
               navigation.navigate(
                 isDriver ? DELIVERY_ROUTES.DRIVER_DASHBOARD : DELIVERY_ROUTES.DRIVER_FORM,
               )
-            }>
-            <LinearGradient
-              colors={['#F7B733', '#E8890C']}
-              start={{x: 0, y: 0}}
-              end={{x: 1, y: 1}}
-              style={styles.driverCta}>
-              <View style={styles.driverIcon}>
-                <Truck size={19} color="#A25200" />
-              </View>
-              <Text style={styles.driverTitle}>
-                {isDriver ? t('delivery.home.driverMode') : t('delivery.home.becomeDriver')}
-              </Text>
-              <View style={styles.driverLink}>
-                <Text style={styles.driverLinkText}>
-                  {isDriver
-                    ? myPartner?.pendingRequests
-                      ? t('delivery.home.newRequests', {count: myPartner.pendingRequests})
-                      : myPartner?.isOnline
-                      ? t('delivery.home.youAreOnline')
-                      : t('delivery.home.youAreOffline')
-                    : t('delivery.home.earnWithVehicle')}
-                </Text>
-                <ArrowRight size={13} color="#3A2400" strokeWidth={2.8} />
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
+            }
+          />
         </View>
 
         <VoiceActionButton
@@ -722,47 +703,6 @@ const styles = StyleSheet.create({
   trackText: {fontSize: 12, fontWeight: '900', color: C.dark},
 
   ctaGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 14},
-  shortcut: {
-    width: '47.8%',
-    flexGrow: 1,
-    borderRadius: 22,
-    backgroundColor: C.white,
-    padding: 15,
-    minHeight: 124,
-    ...MARKET_SHADOW,
-  },
-  shortcutIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shortcutTitle: {marginTop: 'auto', fontSize: 15, fontWeight: '900', color: C.dark},
-  shortcutText: {fontSize: 11, fontWeight: '600', color: C.muted, marginTop: 2},
-  driverCtaWrap: {width: '47.8%', flexGrow: 1, borderRadius: 22, ...MARKET_SHADOW},
-  driverCta: {flex: 1, borderRadius: 22, padding: 15, minHeight: 124},
-  driverIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  driverTitle: {marginTop: 'auto', color: '#2E1C00', fontSize: 15, fontWeight: '900'},
-  driverLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  driverLinkText: {color: '#3A2400', fontSize: 11, fontWeight: '900'},
 
   sectionTitle: {
     marginTop: 24,

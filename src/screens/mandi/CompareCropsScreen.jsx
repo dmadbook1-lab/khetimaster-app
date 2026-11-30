@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,11 +9,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  ChevronRight,
   Plus,
   RefreshCw,
   Search,
-  Trophy,
   X,
 } from 'lucide-react-native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -31,11 +28,11 @@ import {
 import useMandiSetup from '../../components/mandi/useMandiSetup';
 import CropPhoto from '../../components/mandi/CropPhoto';
 import { MANDI_BANNER } from '../../components/mandi/cropVisuals';
+import CropColumns from '../../components/mandi/CropColumns';
+import TintedCard from '../../components/common/TintedCard';
 import { MANDI_ROUTES } from '../../constants/mandiRoutes';
 import { fetchMandiSummary } from '../../redux/slices/mandiSlice';
 import {
-  formatPerKg,
-  formatQuintal,
   scopeLabel,
   scopeParams,
   searchCrops,
@@ -112,13 +109,6 @@ export default function CompareCropsScreen({ navigation, route }) {
     };
   });
 
-  const ranked = rows
-    .filter(row => row.average)
-    .sort((a, b) => b.average - a.average);
-  const top = ranked[0]?.average || 1;
-  const winner = ranked.length > 1 ? ranked[0] : null;
-  const ordered = [...ranked, ...rows.filter(row => !row.average)];
-
   const remove = id =>
     setPicked(previous => previous.filter(item => item !== id));
 
@@ -157,7 +147,6 @@ export default function CompareCropsScreen({ navigation, route }) {
           onBack={() => navigation.goBack()}
           eyebrow={t('compareCrops.compare', {placeName})}
           title={t('compareCrops.whichCropPaysMore')}
-          subtitle={t('compareCrops.todaysAverageMandiPriceOf')}
           right={
             <GlassButton onPress={() => load(true)}>
               <RefreshCw size={18} color={C.white} />
@@ -251,89 +240,34 @@ export default function CompareCropsScreen({ navigation, route }) {
             </View>
           )}
 
-          {/* WINNER */}
-          {!!winner && (
-            <View style={styles.winner}>
-              <Trophy size={24} color={C.amber} />
-              <View style={styles.flex}>
-                <Text style={styles.winnerTitle}>
-                  {t('compareCrops.hasTheHighestPrice', {name: winner.name})}
-                </Text>
-                <Text style={styles.winnerText}>
-                  {t('compareCrops.perQuintalIn', {v1: formatQuintal(winner.average), v2: formatPerKg(winner.average), placeName})}
-                </Text>
-              </View>
-            </View>
-          )}
+          {/* CHART: tallest column pays the most; tap one for its mandis */}
+          <TintedCard tone="green" style={styles.chartCard}>
+            <CropColumns
+              items={rows.map(row => ({
+                id: row.id,
+                name: tOpt(row.name),
+                rawName: row.name,
+                category: row.category,
+                value: row.average,
+                loading: row.loading,
+              }))}
+              onPress={item =>
+                navigation.navigate(MANDI_ROUTES.CROP, {
+                  cropId: item.id,
+                  cropName: item.rawName,
+                })
+              }
+            />
+          </TintedCard>
 
-          {/* CROP CARDS */}
-          {ordered.map((row, index) => {
-            const isWinner = winner && row.id === winner.id;
-
-            return (
-              <TouchableOpacity
-                key={row.id}
-                activeOpacity={0.9}
-                style={[styles.cropCard, isWinner && styles.cropCardWinner]}
-                onPress={() =>
-                  navigation.navigate(MANDI_ROUTES.CROP, {
-                    cropId: row.id,
-                    cropName: row.name,
-                  })
-                }
-              >
-                <View style={styles.cropTop}>
-                  <CropPhoto
-                    cropId={row.id}
-                    category={row.category}
-                    style={styles.cropPhoto}
-                  />
-                  <View style={styles.flex}>
-                    <Text style={styles.cropName} numberOfLines={1}>
-                      {row.average ? `${index + 1}. ` : ''}
-                      {tOpt(row.name)}
-                    </Text>
-                    {row.loading ? (
-                      <ActivityIndicator
-                        color={C.green}
-                        style={styles.cropLoader}
-                      />
-                    ) : row.average ? (
-                      <>
-                        <Text
-                          style={[styles.cropPrice, isWinner && styles.green]}
-                        >
-                          {formatQuintal(row.average)}
-                          <Text style={styles.cropUnit}> {t('compareCrops.perQuintal')}</Text>
-                        </Text>
-                        <Text style={styles.cropKg}>
-                          {formatPerKg(row.average)} · {row.summary?.markets}{' '}
-                          {t('compareCrops.mandis')}
-                        </Text>
-                      </>
-                    ) : (
-                      <Text style={styles.cropNone}>
-                        {row.error || t('compareCrops.noPriceIn', {placeName})}
-                      </Text>
-                    )}
-                  </View>
-                  <ChevronRight size={18} color={C.muted} />
-                </View>
-
-                {!!row.average && (
-                  <View style={styles.track}>
-                    <View
-                      style={[
-                        styles.bar,
-                        { width: `${(row.average / top) * 100}%` },
-                        isWinner && styles.barWinner,
-                      ]}
-                    />
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })}
+          {rows
+            .filter(row => !row.loading && !row.average)
+            .map(row => (
+              <Text key={row.id} style={styles.note}>
+                {tOpt(row.name)}:{' '}
+                {row.error || t('compareCrops.noPriceIn', { placeName })}
+              </Text>
+            ))}
 
           <Text style={styles.note}>
             {t('compareCrops.averageOfAllMandisIn', {placeName})}
@@ -345,11 +279,10 @@ export default function CompareCropsScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  chartCard: { marginTop: 18 },
   container: { flex: 1, backgroundColor: C.bg },
   scrollContent: { paddingBottom: 40 },
   body: { paddingHorizontal: 16 },
-  flex: { flex: 1 },
-  green: { color: C.green },
   scope: { marginTop: 16 },
 
   label: {
@@ -423,56 +356,7 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
 
-  winner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: C.lightAmber,
-    marginTop: 18,
-  },
-  winnerTitle: { fontSize: 15, fontWeight: '900', color: '#4A2E00' },
-  winnerText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#6B4A00',
-    marginTop: 2,
-  },
 
-  cropCard: {
-    backgroundColor: C.white,
-    borderRadius: 22,
-    padding: 12,
-    marginTop: 12,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    ...MARKET_SHADOW,
-  },
-  cropCardWinner: { borderColor: '#BFE3CC' },
-  cropTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cropPhoto: { width: 70, height: 70, borderRadius: 18 },
-  cropName: { fontSize: 15.5, fontWeight: '900', color: C.dark },
-  cropLoader: { alignSelf: 'flex-start', marginTop: 8 },
-  cropPrice: {
-    fontSize: 21,
-    fontWeight: '900',
-    color: C.dark,
-    marginTop: 2,
-    letterSpacing: -0.4,
-  },
-  cropUnit: { fontSize: 11.5, fontWeight: '700', color: C.muted },
-  cropKg: { fontSize: 12, fontWeight: '700', color: C.muted, marginTop: 1 },
-  cropNone: { fontSize: 12, fontWeight: '700', color: C.muted, marginTop: 4 },
-  track: {
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#EEF2EF',
-    marginTop: 12,
-    overflow: 'hidden',
-  },
-  bar: { height: 12, borderRadius: 6, backgroundColor: '#9ED4B2' },
-  barWinner: { backgroundColor: C.green },
   note: {
     fontSize: 11.5,
     fontWeight: '600',

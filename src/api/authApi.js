@@ -96,6 +96,24 @@ export const updateProfileApi =
 
 /*
 |--------------------------------------------------------------------------
+| PROFILE PHOTO
+|--------------------------------------------------------------------------
+*/
+
+export const updateAvatarApi = async avatar => {
+  const response = await apiClient.put(API_ENDPOINTS.AVATAR, { avatar });
+
+  return response.data;
+};
+
+export const removeAvatarApi = async () => {
+  const response = await apiClient.delete(API_ENDPOINTS.AVATAR);
+
+  return response.data;
+};
+
+/*
+|--------------------------------------------------------------------------
 | REFRESH TOKEN
 |--------------------------------------------------------------------------
 */

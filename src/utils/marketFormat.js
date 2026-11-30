@@ -1,12 +1,22 @@
 
-import i18n from 'i18next';/*
+import i18n from 'i18next';
+import {
+  BREEDS,
+  LIVESTOCK_UNIT,
+  canBePregnant,
+  fixedGender,
+  hasMilk,
+} from './livestockData';
+import {optKey} from './tOpt';
+
+/*
 |--------------------------------------------------------------------------
 | MARKETPLACE FORMATTING / PAYLOAD HELPERS
 |--------------------------------------------------------------------------
 */
 
 // keep in sync with DISCRETE_UNITS in the backend's marketCategories.js
-export const DISCRETE_UNITS = ['piece', 'dozen', 'crate', 'bag', 'packet', 'bottle'];
+export const DISCRETE_UNITS = ['piece', 'dozen', 'crate', 'bag', 'packet', 'bottle', LIVESTOCK_UNIT];
 
 export const isDiscreteUnit = unit => DISCRETE_UNITS.includes(unit);
 
@@ -103,17 +113,65 @@ export const formatAmount = value => {
 
 export const formatRupees = value => `₹${formatAmount(value)}`;
 
+/*
+ * Display name of a unit. Only "animal" is translated; the rest are shown
+ * as stored.
+ */
+export const unitLabel = (unit, count = 1) =>
+  unit === LIVESTOCK_UNIT
+    ? i18n.t(Number(count) === 1 ? 'livestock.unitOne' : 'livestock.unitMany')
+    : unit;
+
 export const formatQuantity = (quantity, unit) => {
   const number = Number(quantity);
   const shown = Number.isFinite(number)
     ? String(Math.round(number * 1000) / 1000)
     : '0';
 
-  return unit ? `${shown} ${unit}` : shown;
+  return unit ? `${shown} ${unitLabel(unit, number)}` : shown;
 };
 
 export const formatPricePerUnit = (price, unit) =>
-  unit ? `${formatRupees(price)}/${unit}` : formatRupees(price);
+  unit ? `${formatRupees(price)}/${unitLabel(unit)}` : formatRupees(price);
+
+/*
+|--------------------------------------------------------------------------
+| LIVESTOCK LABELS
+|--------------------------------------------------------------------------
+*/
+
+const KNOWN_BREEDS = new Set(Object.values(BREEDS).flat());
+
+// common breeds are translated; anything the seller typed is shown as is
+export const breedLabel = breed =>
+  KNOWN_BREEDS.has(breed)
+    ? i18n.t(`livestock.breeds.${optKey(breed)}`, {defaultValue: breed})
+    : breed || '';
+
+export const genderLabel = gender =>
+  gender ? i18n.t(`livestock.genders.${gender}`) : '';
+
+export const ageLabel = ageMonths => {
+  if (ageMonths === null || ageMonths === undefined || ageMonths === '') {
+    return '';
+  }
+
+  const years = Math.floor(Number(ageMonths) / 12);
+  const months = Number(ageMonths) % 12;
+  const parts = [];
+
+  if (years) parts.push(i18n.t('livestock.ageYears', {count: years}));
+  if (months || !years) {
+    parts.push(i18n.t('livestock.ageMonths', {count: months}));
+  }
+
+  return parts.join(' ');
+};
+
+export const milkLabel = litres =>
+  litres === null || litres === undefined
+    ? ''
+    : i18n.t('livestock.milkPerDay', {litres});
 
 export const formatLocation = (location = {}, {short = false} = {}) => {
   const parts = short
@@ -178,6 +236,17 @@ export const getExpiryInfo = (expiryDate, now = Date.now()) => {
  */
 export const listingSubtitle = listing => {
   if (!listing) return '';
+
+  if (listing.kind === 'LIVESTOCK') {
+    return [
+      breedLabel(listing.breed),
+      ageLabel(listing.ageMonths),
+      // milk matters more to a buyer than the gender of a milking animal
+      milkLabel(listing.milkYieldPerDay) || genderLabel(listing.gender),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
 
   const parts =
     listing.kind === 'EQUIPMENT'
@@ -264,6 +333,78 @@ const toNumber = value => {
 };
 
 /*
+ * The form asks age as years + months; the API takes months.
+ * Returns null when both are blank.
+ */
+export const livestockAgeMonths = form => {
+  const years = toNumber(form.ageYears);
+  const months = toNumber(form.ageExtraMonths);
+
+  if (years === null && months === null) return null;
+
+  return (years || 0) * 12 + (months || 0);
+};
+
+const normalizeEarTag = value => String(value || '').replace(/[\s-]/g, '');
+
+const outOfRange = (value, min, max, {integer = false} = {}) => {
+  const number = toNumber(value);
+
+  return (
+    number !== null &&
+    (!Number.isFinite(number) ||
+      number < min ||
+      number > max ||
+      (integer && !Number.isInteger(number)))
+  );
+};
+
+const validateLivestock = form => {
+  const gender = fixedGender(form.category) || form.gender;
+  const age = livestockAgeMonths(form);
+
+  if (age === null || !Number.isInteger(age) || age < 0 || age > 600) {
+    return i18n.t('livestock.errors.age');
+  }
+
+  if (!gender) return i18n.t('livestock.errors.gender');
+
+  if (gender === 'mixed' && toNumber(form.quantity) === 1) {
+    return i18n.t('livestock.errors.mixed');
+  }
+
+  if (outOfRange(form.weightKg, 1, 2000)) {
+    return i18n.t('livestock.errors.weight');
+  }
+
+  if (hasMilk(form.category, gender)) {
+    if (outOfRange(form.milkYieldPerDay, 0, 80)) {
+      return i18n.t('livestock.errors.milk');
+    }
+
+    if (outOfRange(form.lactationNumber, 0, 20, {integer: true})) {
+      return i18n.t('livestock.errors.lactation');
+    }
+  }
+
+  if (
+    form.isPregnant &&
+    canBePregnant(form.category, gender) &&
+    outOfRange(form.pregnancyMonths, 1, 15, {integer: true})
+  ) {
+    return i18n.t('livestock.errors.pregnancy');
+  }
+
+  const earTag = normalizeEarTag(form.earTagNumber);
+
+  if (earTag && !/^\d{12}$/.test(earTag)) {
+    return i18n.t('livestock.errors.earTag');
+  }
+
+  return null;
+};
+
+/*
  * Builds the create / update request body from the sell form.
  *
  * On create, empty location fields are left out so the backend falls
@@ -300,6 +441,31 @@ export const buildListingPayload = (form, {isCreate = true} = {}) => {
     payload.modelYear = toNumber(form.modelYear);
     payload.condition = form.condition;
     payload.usageHours = toNumber(form.usageHours);
+  }
+
+  if (form.kind === 'LIVESTOCK') {
+    const gender = fixedGender(form.category) || form.gender;
+    const milking = hasMilk(form.category, gender);
+    const pregnant =
+      canBePregnant(form.category, gender) && Boolean(form.isPregnant);
+
+    payload.unit = LIVESTOCK_UNIT;
+    payload.breed = (form.breed || '').trim();
+    payload.gender = gender;
+    payload.ageMonths = livestockAgeMonths(form);
+    payload.weightKg = toNumber(form.weightKg);
+    payload.milkYieldPerDay = milking ? toNumber(form.milkYieldPerDay) : null;
+    payload.lactationNumber = milking ? toNumber(form.lactationNumber) : null;
+    payload.isPregnant = pregnant;
+    payload.pregnancyMonths = pregnant ? toNumber(form.pregnancyMonths) : null;
+    payload.isVaccinated = Boolean(form.isVaccinated);
+    payload.healthNotes = (form.healthNotes || '').trim();
+    payload.earTagNumber = normalizeEarTag(form.earTagNumber);
+
+    // a minimum order means nothing when only one animal is listed
+    if (payload.quantity !== null && payload.quantity <= 1) {
+      payload.minOrderQuantity = null;
+    }
   }
 
   if (form.kind === 'INPUTS') {
@@ -365,6 +531,11 @@ export const validateListingForm = (
   const minOrder = toNumber(form.minOrderQuantity);
   if (minOrder !== null && (!Number.isFinite(minOrder) || minOrder < 0)) {
     return i18n.t('marketFormat.minimumOrderMustBeA');
+  }
+
+  if (form.kind === 'LIVESTOCK') {
+    const error = validateLivestock(form);
+    if (error) return error;
   }
 
   if (form.kind === 'EQUIPMENT') {

@@ -8,7 +8,11 @@ import {
 } from 'react-native';
 import { Minus, Plus, X } from 'lucide-react-native';
 
+import LinearGradient from 'react-native-linear-gradient';
+
 import { MARKET_COLORS as C, MARKET_SHADOW } from '../market/theme';
+import ChoiceChip from '../common/ChoiceChip';
+import FieldBanner, { markRequired } from '../common/FieldBanner';
 
 import {tOpt} from '../../utils/tOpt';
 import {useTranslation} from 'react-i18next';
@@ -16,12 +20,17 @@ export function FormCard({ children, style }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-export function SectionHeading({ icon, title, subtitle, color = C.green }) {
+export function SectionHeading({ icon, title, subtitle }) {
   return (
     <View style={styles.headingRow}>
-      <View style={[styles.headingIcon, { backgroundColor: `${color}1A` }]}>
-        {icon}
-      </View>
+      <LinearGradient
+        colors={[C.green, C.greenDark]}
+        style={styles.headingIcon}
+      >
+        {React.isValidElement(icon)
+          ? React.cloneElement(icon, { color: C.white, size: 18 })
+          : icon}
+      </LinearGradient>
       <View style={styles.flex}>
         <Text style={styles.headingTitle}>{title}</Text>
         {!!subtitle && <Text style={styles.headingSubtitle}>{subtitle}</Text>}
@@ -30,10 +39,30 @@ export function SectionHeading({ icon, title, subtitle, color = C.green }) {
   );
 }
 
-export function Field({ label, hint, children }) {
+/*
+ * Choice and tag questions get a highlighted heading. Pass
+ * highlight={false} where the field sits beside another in a row.
+ */
+const bannerKindFor = children => {
+  if (!React.isValidElement(children)) return null;
+  if (children.type === SelectChips) {
+    return children.props.multiple ? 'multi' : 'single';
+  }
+  return children.type === TagInput ? 'tags' : null;
+};
+
+export function Field({ label, hint, highlight = true, children }) {
+  const kind = highlight ? bannerKindFor(children) : null;
+
   return (
     <View>
-      <Text style={styles.label}>{label}</Text>
+      {kind ? (
+        <FieldBanner label={label} kind={kind} accent={C.green} />
+      ) : (
+        <Text style={styles.label}>
+          {markRequired(label)}
+        </Text>
+      )}
       {children}
       {!!hint && <Text style={styles.hint}>{hint}</Text>}
     </View>
@@ -110,18 +139,13 @@ export function SelectChips({
         const selected = isSelected(option);
 
         return (
-          <TouchableOpacity
+          <ChoiceChip
             key={option}
-            activeOpacity={0.8}
+            accent={C.green}
+            label={labels[option] || tOpt(option)}
+            selected={selected}
             onPress={() => toggle(option)}
-            style={[styles.chip, selected && styles.chipSelected]}
-          >
-            <Text
-              style={[styles.chipText, selected && styles.chipTextSelected]}
-            >
-              {labels[option] || tOpt(option)}
-            </Text>
-          </TouchableOpacity>
+          />
         );
       })}
     </View>
@@ -233,9 +257,9 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   headingIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

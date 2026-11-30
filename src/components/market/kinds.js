@@ -48,8 +48,22 @@ export const KIND_META = {
     bg: C.lightOrange,
     defaultUnit: 'bag',
   },
+  LIVESTOCK: {
+    key: 'LIVESTOCK',
+    get label() {
+      return i18n.t('kinds.livestock');
+    },
+    get tagline() {
+      return i18n.t('kinds.cowsBuffaloesGoats');
+    },
+    image: require('../../assets/bazar/livestock.jpg'),
+    imageMode: 'cover',
+    color: '#8A4B12',
+    bg: '#FBEEDF',
+    defaultUnit: 'animal',
+  },
 };
 
-export const KIND_ORDER = ['PRODUCE', 'EQUIPMENT', 'INPUTS'];
+export const KIND_ORDER = ['PRODUCE', 'LIVESTOCK', 'EQUIPMENT', 'INPUTS'];
 
 export const getKindMeta = kind => KIND_META[kind] || KIND_META.PRODUCE;
