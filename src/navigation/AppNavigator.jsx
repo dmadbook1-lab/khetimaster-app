@@ -21,6 +21,7 @@ import CartScreen from '../screens/agriproducts/CartScreen';
 import CheckoutScreen from '../screens/agriproducts/CheckoutScreen';
 import OrderSuccessScreen from '../screens/agriproducts/OrderSuccessScreen';
 import OrderDetailsScreen from '../screens/agriproducts/OrderDetailsScreen';
+import AgriOrdersScreen from '../screens/agriproducts/AgriOrdersScreen';
 import DroneServicesScreen from '../screens/drone/DroneServicesScreen';
 import DroneServiceDetailsScreen from '../screens/drone/DroneServiceDetailsScreen';
 import BookDroneServiceScreen from '../screens/drone/BookDroneServiceScreen';
@@ -227,7 +228,7 @@ export default function AppNavigator() {
         <Stack.Screen name="FarmDetailsScreen" component={FarmDetailsScreen} />
         <Stack.Screen name="FarmDetails" component={AddFarmDetailsScreen} />
 
-        {/* Route names: AgriProducts, ProductDetails, Cart, Checkout, OrderSuccess, OrderDetails */}
+        {/* Route names: AgriProducts, ProductDetails, Cart, Checkout, OrderSuccess, AgriOrders, OrderDetails */}
         <Stack.Screen name="AgriProducts" component={AgriProductsScreen} />
         <Stack.Screen name="ProductDetails" component={ProductDetailsScreen} />
         <Stack.Screen name="Cart" component={CartScreen} />
@@ -241,6 +242,7 @@ export default function AppNavigator() {
           }}
         />
 
+        <Stack.Screen name="AgriOrders" component={AgriOrdersScreen} />
         <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
 
         {/* Route names: ProfileSetup, ProfileFarm, FarmMappingScreen, Mapscreen, Farmsuccess, walkaroundscreen, WalkAroundTrackingScreen, ReviewFarmScreen, SmartFarmScreen */}

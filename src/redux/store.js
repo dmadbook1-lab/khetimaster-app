@@ -17,6 +17,9 @@ import doctorConsultationReducer from './slices/doctorConsultationSlice';
 import articleReducer from './slices/articleSlice';
 import mandiReducer from './slices/mandiSlice';
 
+// Agri products shop (cart)
+import agriCartReducer from './slices/agriCartSlice';
+
 // Nursery
 import nurseryReducer from './slices/nurserySlice';
 import nurseryCartReducer from './slices/nurseryCartSlice';
@@ -64,6 +67,8 @@ const store = configureStore({
     advisory: advisoryReducer,
 
     mandi: mandiReducer,
+
+    agriCart: agriCartReducer,
 
     // =========================================
     // NURSERY

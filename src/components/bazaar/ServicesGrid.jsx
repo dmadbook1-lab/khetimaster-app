@@ -53,7 +53,6 @@ const services = [
     image: require('../../assets/bazar/agri.png'),
     bg: '#FFF7ED',
     color: '#F97316',
-    badge: '1200+',
     route: 'AgriProducts',
   },
   {

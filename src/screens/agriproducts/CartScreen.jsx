@@ -1,1144 +1,270 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
+  RefreshControl,
   ScrollView,
+  StyleSheet,
+  Text,
   TouchableOpacity,
-  Dimensions,
-  Image,
-  StatusBar,
-  Alert,
+  View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
+import { Info, ShoppingCart, Trash2, Truck } from 'lucide-react-native';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
+
 import {
-  ArrowLeft,
-  ShoppingCart,
-  MapPin,
-  Trash2,
-  Minus,
-  Plus,
-  Sparkles,
-  Ticket,
-  ChevronRight,
-  Smartphone,
-  CreditCard,
-  Landmark,
-  Wallet,
-  Banknote,
-  Grid2X2,
-  LockKeyhole,
-  Truck,
-  WandSparkles,
-  ArrowUpRight,
-} from 'lucide-react-native';
-import {useTranslation} from 'react-i18next';
-import i18n from 'i18next';
-import {tOpt} from '../../utils/tOpt';
-const { width, height } = Dimensions.get('window');
-const GREEN = '#16883E';
-const BRIGHT_GREEN = '#1DC45B';
-const DARK = '#172033';
-const MUTED = '#7B8494';
-const PAGE_BG = '#F7F8F8';
-const BORDER = '#E9EDEE';
-const ORANGE = '#FF6B1A';
-const RED = '#EF4444';
-const PAGE_PADDING = width * 0.037;
-const rf = size => {
-  const scale = width / 390;
-  return Math.max(size - 2, Math.min(size * scale, size + 2));
-};
-const INITIAL_CART_ITEMS = [
-  {
-    id: 'dap',
-    brand: 'IFFCO',
-    name: 'IFFCO DAP Fertilizer',
-    unit: '50 kg bag',
-    price: 1350,
-    oldPrice: 1499,
-    quantity: 2,
-    deliveryDays: 2,
-    image: require('../../assets/bazar/dap-fertilizer.jpg'),
-  },
-  {
-    id: 'urea',
-    brand: 'IFFCO',
-    name: 'IFFCO Urea Fertilizer',
-    unit: '45 kg bag',
-    price: 380,
-    oldPrice: 420,
-    quantity: 1,
-    deliveryDays: 2,
-    image: require('../../assets/bazar/urea-fertilizer.jpg'),
-  },
-  {
-    id: 'confidor',
-    brand: 'BAYER',
-    name: 'Bayer Confidor Insecticide',
-    unit: '250 ml bottle',
-    price: 640,
-    oldPrice: 720,
-    quantity: 1,
-    deliveryDays: 3,
-    image: require('../../assets/bazar/confidor.jpg'),
-  },
-];
-const PAYMENT_METHODS = [
-  {
-    id: 'upi',
-    get title() {
-    return i18n.t('cart.upi');
-  },
-    Icon: Smartphone,
-    color: '#FFFFFF',
-    background: BRIGHT_GREEN,
-  },
-  {
-    id: 'credit',
-    get title() {
-    return i18n.t('cart.creditCard');
-  },
-    Icon: CreditCard,
-    color: '#3B82F6',
-    background: '#FFFFFF',
-  },
-  {
-    id: 'netbanking',
-    get title() {
-    return i18n.t('cart.netBanking');
-  },
-    Icon: Landmark,
-    color: '#A855F7',
-    background: '#FFFFFF',
-  },
-  {
-    id: 'cod',
-    get title() {
-    return i18n.t('cart.cashOnDel');
-  },
-    Icon: Banknote,
-    color: '#F97316',
-    background: '#FFFFFF',
-  },
-  {
-    id: 'wallet',
-    get title() {
-    return i18n.t('cart.wallet');
-  },
-    Icon: Wallet,
-    color: '#EC4899',
-    background: '#FFFFFF',
-  },
-  {
-    id: 'debit',
-    get title() {
-    return i18n.t('cart.debitCard');
-  },
-    Icon: Grid2X2,
-    color: '#16A34A',
-    background: '#FFFFFF',
-  },
-];
-const formatINR = value => Number(value || 0).toLocaleString('en-IN');
+  CheckoutSteps,
+  ProductImage,
+  ShopHeader,
+} from '../../components/agriproducts/agriUi';
+import FreeDeliveryBar from '../../components/agriproducts/FreeDeliveryBar';
+import BillCard from '../../components/agriproducts/BillCard';
+import {
+  EmptyState,
+  LoadingState,
+  MarketButton,
+} from '../../components/market/MarketBits';
+import {
+  MARKET_COLORS as C,
+  MARKET_SHADOW,
+  MARKET_SHADOW_STRONG,
+} from '../../components/market/theme';
+import { QtyStepper } from '../../components/nursery/NurseryBits';
+import FeedbackModal, {
+  useFeedbackModal,
+} from '../../components/common/FeedbackModal';
+import {
+  clearAgriCart,
+  fetchAgriCart,
+  removeAgriCartItem,
+  updateAgriCartItem,
+} from '../../redux/slices/agriCartSlice';
+import { AGRI_ROUTES } from '../../constants/agriRoutes';
+import { formatRupees } from '../../utils/marketFormat';
+
 export default function CartScreen({ navigation }) {
-  const {t} = useTranslation();
-  const [cartItems, setCartItems] = useState(INITIAL_CART_ITEMS);
-  const [selectedPayment, setSelectedPayment] = useState('upi');
-  const itemCount = useMemo(
-    () => cartItems.reduce((total, item) => total + item.quantity, 0),
-    [cartItems],
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
+  const feedback = useFeedbackModal();
+  const { cart, loaded, loading, error, busyId } = useSelector(state => state.agriCart);
+
+  const load = useCallback(() => dispatch(fetchAgriCart()), [dispatch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
   );
-  const subtotal = useMemo(
-    () =>
-      cartItems.reduce((total, item) => total + item.price * item.quantity, 0),
-    [cartItems],
-  );
-  const discount = 389;
-  const deliveryCharge = 0;
-  const gst = 187;
-  const totalPayable = subtotal - discount + deliveryCharge + gst;
-  const updateQuantity = (id, change) => {
-    setCartItems(currentItems =>
-      currentItems
-        .map(item => {
-          if (item.id !== id) {
-            return item;
-          }
-          return {
-            ...item,
-            quantity: Math.max(0, item.quantity + change),
-          };
-        })
-        .filter(item => item.quantity > 0),
-    );
+
+  const run = async action => {
+    try {
+      await dispatch(action).unwrap();
+    } catch (message) {
+      feedback.error(t('agriShop.couldNotUpdateCart'), String(message));
+      load();
+    }
   };
-  const removeItem = id => {
-    setCartItems(currentItems => currentItems.filter(item => item.id !== id));
-  };
-  const handleCheckout = () => {
-    navigation.navigate('Checkout', {
-      cartItems,
-      selectedPayment,
-      subtotal,
-      discount,
-      deliveryCharge,
-      gst,
-      totalPayable,
+
+  const clearAll = () =>
+    feedback.confirm({
+      title: t('agriShop.emptyCartTitle'),
+      message: t('agriShop.emptyCartMessage'),
+      confirmLabel: t('agriShop.emptyCartConfirm'),
+      destructive: true,
+      onConfirm: () => run(clearAgriCart()),
     });
-  };
+
+  const { items, unavailableItems } = cart;
+  const isEmpty = !items.length && !unavailableItems.length;
+  const adjusted = items.some(item => item.quantityAdjusted);
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-
-      <View style={styles.header}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => navigation?.goBack?.()}
-          style={styles.backButton}
+    <View style={styles.screen}>
+      <ShopHeader
+        navigation={navigation}
+        title={t('agriShop.cart')}
+        subtitle={cart.totalItems ? t('agriShop.itemCount', { count: cart.totalItems }) : ''}
+        showOrders
+        labels={{ orders: t('agriShop.myOrders'), back: t('common.back') }}
+      />
+      {!loaded ? (
+        error ? (
+          <EmptyState
+            title={t('agriShop.couldNotLoad')}
+            message={error}
+            actionLabel={t('agriShop.tryAgain')}
+            onAction={load}
+          />
+        ) : (
+          <LoadingState />
+        )
+      ) : isEmpty ? (
+        <EmptyState
+          icon={<ShoppingCart size={30} color={C.green} />}
+          title={t('agriShop.cartIsEmpty')}
+          message={t('agriShop.cartIsEmptyMessage')}
+          actionLabel={t('agriShop.browseProducts')}
+          onAction={() => navigation.navigate(AGRI_ROUTES.HOME)}
+        />
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl refreshing={loading} onRefresh={load} colors={[C.green]} tintColor={C.green} />
+          }
         >
-          <ArrowLeft size={rf(23)} color={DARK} strokeWidth={2.4} />
-        </TouchableOpacity>
+          <CheckoutSteps current={0} />
+          <FreeDeliveryBar cart={cart} />
 
-        <Text style={styles.headerTitle}>{t('cart.shoppingCart')}</Text>
-
-        <TouchableOpacity activeOpacity={0.8} style={styles.cartButton}>
-          <ShoppingCart size={rf(22)} color={DARK} strokeWidth={2.4} />
-
-          {itemCount > 0 && (
-            <View style={styles.cartBadge}>
-              <Text style={styles.cartBadgeText}>{itemCount}</Text>
+          {adjusted && (
+            <View style={styles.notice}>
+              <Info size={16} color={C.amber} />
+              <Text style={styles.noticeText}>{t('agriShop.stockChanged')}</Text>
             </View>
           )}
-        </TouchableOpacity>
-      </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <DeliveryAddressCard />
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t('cart.yourItems')}</Text>
-
-          <Text style={styles.sectionCount}>
-            {cartItems.length} {cartItems.length === 1 ? t('plural.item') : t('plural.items')}
-          </Text>
-        </View>
-
-        {cartItems.map(item => (
-          <CartItemCard
-            key={item.id}
-            item={item}
-            onIncrease={() => updateQuantity(item.id, 1)}
-            onDecrease={() => updateQuantity(item.id, -1)}
-            onRemove={() => removeItem(item.id)}
-          />
-        ))}
-
-        <AIRecommendationCard />
-
-        <Text style={styles.mainSectionTitle}>{t('cart.offersCoupons')}</Text>
-
-        <CouponCard />
-
-        <Text style={styles.mainSectionTitle}>{t('cart.orderSummary')}</Text>
-
-        <OrderSummaryCard
-          subtotal={subtotal}
-          discount={discount}
-          deliveryCharge={deliveryCharge}
-          gst={gst}
-          totalPayable={totalPayable}
-        />
-
-        <Text style={styles.mainSectionTitle}>{t('cart.payWith')}</Text>
-
-        <View style={styles.paymentGrid}>
-          {PAYMENT_METHODS.map(method => (
-            <PaymentCard
-              key={method.id}
-              method={method}
-              selected={selectedPayment === method.id}
-              onPress={() => setSelectedPayment(method.id)}
-            />
+          {items.map(item => (
+            <View key={item._id} style={styles.card}>
+              <TouchableOpacity
+                onPress={() =>
+                  navigation.navigate(AGRI_ROUTES.PRODUCT, { productId: item.productId })
+                }
+              >
+                <View style={styles.imageBox}>
+                  <ProductImage uri={item.image} style={styles.image} />
+                </View>
+              </TouchableOpacity>
+              <View style={styles.flex}>
+                <View style={styles.row}>
+                  <Text style={[styles.name, styles.flex]} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  <TouchableOpacity
+                    hitSlop={10}
+                    disabled={Boolean(busyId)}
+                    onPress={() => run(removeAgriCartItem(item._id))}
+                    accessibilityLabel={t('agriShop.remove')}
+                  >
+                    <Trash2 size={17} color={C.muted} />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.meta} numberOfLines={1}>
+                  {[item.brand, item.variantLabel].filter(Boolean).join(' · ')}
+                </Text>
+                <Text style={styles.meta} numberOfLines={1}>
+                  {t('agriShop.soldBy', { name: item.seller.name })}
+                </Text>
+                <View style={[styles.row, styles.bottomRow]}>
+                  <QtyStepper
+                    value={item.quantity}
+                    max={Math.min(item.stock, 100)}
+                    busy={busyId === item._id}
+                    onChange={quantity =>
+                      run(updateAgriCartItem({ itemId: item._id, quantity }))
+                    }
+                  />
+                  <Text style={styles.price}>{formatRupees(item.total)}</Text>
+                </View>
+              </View>
+            </View>
           ))}
-        </View>
-      </ScrollView>
 
-      <View style={styles.bottomBar}>
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={handleCheckout}
-          style={styles.checkoutButton}
-        >
-          <LockKeyhole size={rf(20)} color="#FFFFFF" strokeWidth={2.5} />
+          {unavailableItems.map(item => (
+            <View key={item._id} style={[styles.card, styles.unavailable]}>
+              <View style={styles.flex}>
+                <Text style={styles.name}>
+                  {[item.name, item.variantLabel].filter(Boolean).join(' · ')}
+                </Text>
+                <Text style={styles.meta}>{t('agriShop.noLongerAvailable')}</Text>
+              </View>
+              <TouchableOpacity onPress={() => run(removeAgriCartItem(item._id))}>
+                <Text style={styles.removeText}>{t('agriShop.remove')}</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
 
-          <Text style={styles.checkoutText}>{t('cart.proceedToCheckout')}</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
-  );
-}
-function DeliveryAddressCard() {
-  const {t} = useTranslation();
-  return (
-    <View style={styles.addressCard}>
-      <View style={styles.locationIconBox}>
-        <MapPin size={rf(23)} color="#FFFFFF" strokeWidth={2.3} />
-      </View>
+          {items.length > 0 && (
+            <>
+              <BillCard bill={cart} />
+              {cart.shipments > 1 && (
+                <View style={styles.shipments}>
+                  <Truck size={15} color={C.muted} />
+                  <Text style={styles.meta}>
+                    {t('agriShop.separateDeliveries', { count: cart.shipments })}
+                  </Text>
+                </View>
+              )}
+            </>
+          )}
 
-      <View style={styles.addressDetails}>
-        <Text style={styles.deliverLabel}>{t('cart.deliverTo')}</Text>
+          <TouchableOpacity style={styles.clear} onPress={clearAll}>
+            <Text style={styles.removeText}>{t('agriShop.emptyCartConfirm')}</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      )}
 
-        <Text style={styles.addressName}>{t('cart.patilFarm')}</Text>
-
-        <Text numberOfLines={1} style={styles.addressText}>
-          {t('cart.aurangabadMaharashtra431001')}
-        </Text>
-      </View>
-
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() =>
-          Alert.alert(t('cart.changeAddress'), t('cart.addressSelectionCanBeOpened'))
-        }
-        style={styles.changeButton}
-      >
-        <Text style={styles.changeButtonText}>{t('cart.change')}</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-function CartItemCard({ item, onIncrease, onDecrease, onRemove }) {
-  const {t} = useTranslation();
-  return (
-    <View style={styles.itemCard}>
-      <View style={styles.itemTopRow}>
-        <View style={styles.productImageBox}>
-          <Image
-            source={item.image}
-            style={styles.productImage}
-            resizeMode="contain"
+      {items.length > 0 && (
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 10 }]}>
+          <View>
+            <Text style={styles.total}>{formatRupees(cart.total)}</Text>
+            <Text style={styles.meta}>{t('agriShop.cashOnDelivery')}</Text>
+          </View>
+          <MarketButton
+            label={t('agriShop.checkout')}
+            disabled={Boolean(busyId)}
+            onPress={() => navigation.navigate(AGRI_ROUTES.CHECKOUT)}
+            style={styles.flex}
           />
         </View>
-
-        <View style={styles.productDetails}>
-          <Text style={styles.productBrand}>{item.brand}</Text>
-
-          <Text numberOfLines={2} style={styles.productName}>
-            {tOpt(item.name)}
-          </Text>
-
-          <Text style={styles.productUnit}>{item.unit}</Text>
-
-          <View style={styles.priceRow}>
-            <Text style={styles.productPrice}>{formatINR(item.price)}</Text>
-
-            <Text style={styles.oldPrice}>{formatINR(item.oldPrice)}</Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.itemControlsRow}>
-        <View style={styles.quantityControl}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={onDecrease}
-            style={styles.quantityButton}
-          >
-            <Minus size={rf(14)} color="#94A3B8" strokeWidth={2.5} />
-          </TouchableOpacity>
-
-          <Text style={styles.quantityValue}>{item.quantity}</Text>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={onIncrease}
-            style={styles.quantityButton}
-          >
-            <Plus size={rf(14)} color={GREEN} strokeWidth={2.5} />
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={onRemove}
-          style={styles.removeButton}
-        >
-          <Trash2 size={rf(13)} color={RED} strokeWidth={2.3} />
-
-          <Text style={styles.removeText}>{t('cart.remove')}</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.deliveryBadge}>
-        <Truck size={rf(15)} color={ORANGE} fill={ORANGE} strokeWidth={2} />
-
-        <Text style={styles.deliveryBadgeText}>
-          {t('cart.deliveryInDays', {deliveryDays: item.deliveryDays})}
-        </Text>
-      </View>
+      )}
+      <FeedbackModal {...feedback.modalProps} />
     </View>
   );
 }
-function AIRecommendationCard() {
-  const {t} = useTranslation();
-  return (
-    <LinearGradient
-      colors={['#0E9741', '#1AC458']}
-      start={{
-        x: 0,
-        y: 0,
-      }}
-      end={{
-        x: 1,
-        y: 1,
-      }}
-      style={styles.aiCard}
-    >
-      <View style={styles.aiCircle} />
 
-      <View style={styles.aiBadge}>
-        <WandSparkles size={rf(11)} color="#FFFFFF" strokeWidth={2.3} />
-
-        <Text style={styles.aiBadgeText}>{t('cart.aiRecommendation')}</Text>
-      </View>
-
-      <Text style={styles.aiTitle}>{t('cart.boostYourSoybeanYield')}</Text>
-
-      <Text style={styles.aiDescription}>
-        {t('cart.basedOnYourSoybeanCrop')}
-      </Text>
-
-      <View style={styles.aiBottomRow}>
-        <View style={styles.growthBadge}>
-          <ArrowUpRight size={rf(12)} color="#FFFFFF" strokeWidth={2.4} />
-
-          <Text style={styles.growthBadgeText}>{t('cart.8BetterGrowth')}</Text>
-        </View>
-
-        <TouchableOpacity
-          activeOpacity={0.87}
-          onPress={() =>
-            Alert.alert(
-              t('cart.added'),
-              t('cart.recommendedMicronutrientProductAddedTo'),
-            )
-          }
-          style={styles.aiAddButton}
-        >
-          <Text style={styles.aiAddButtonText}>{t('cart.addToCart')}</Text>
-        </TouchableOpacity>
-      </View>
-    </LinearGradient>
-  );
-}
-function CouponCard() {
-  const {t} = useTranslation();
-  return (
-    <TouchableOpacity
-      activeOpacity={0.85}
-      onPress={() =>
-        Alert.alert(t('cart.applyCoupon'), t('cart.couponSelectionCanBeOpened'))
-      }
-      style={styles.couponCard}
-    >
-      <View style={styles.couponIconBox}>
-        <Ticket size={rf(22)} color={ORANGE} strokeWidth={2.3} />
-      </View>
-
-      <View style={styles.couponDetails}>
-        <Text style={styles.couponTitle}>{t('cart.applyCoupon')}</Text>
-
-        <Text style={styles.couponSubtitle}>{t('cart.saveExtraWithPromoCodes')}</Text>
-      </View>
-
-      <ChevronRight size={rf(21)} color="#C7CDD5" strokeWidth={2.3} />
-    </TouchableOpacity>
-  );
-}
-function OrderSummaryCard({
-  subtotal,
-  discount,
-  deliveryCharge,
-  gst,
-  totalPayable,
-}) {
-  const {t} = useTranslation();
-  return (
-    <View style={styles.summaryCard}>
-      <View style={styles.summaryContent}>
-        <SummaryRow label={t('cart.subtotal3Items')} value={formatINR(subtotal)} />
-
-        <SummaryRow label={t('cart.discount')} value={`- ${formatINR(discount)}`} green />
-
-        <SummaryRow
-          label={t('cart.deliveryCharges')}
-          value={deliveryCharge === 0 ? t('plural.free') : formatINR(deliveryCharge)}
-          green
-        />
-
-        <SummaryRow label={t('cart.gst5')} value={formatINR(gst)} />
-
-        <View style={styles.summaryDivider} />
-
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>{t('cart.totalPayable')}</Text>
-
-          <Text style={styles.totalValue}>₹{formatINR(totalPayable)}</Text>
-        </View>
-
-        <View style={styles.savingsBar}>
-          <Sparkles size={rf(13)} color={GREEN} strokeWidth={2.4} />
-
-          <Text style={styles.savingsText}>
-            {t('cart.youreSaving')} <Text style={styles.savingsAmount}>389</Text> {t('cart.onThisOrder')}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-}
-function SummaryRow({ label, value, green }) {
-  return (
-    <View style={styles.summaryRow}>
-      <Text style={styles.summaryLabel}>{label}</Text>
-
-      <Text style={[styles.summaryValue, green && styles.greenSummaryValue]}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-function PaymentCard({ method, selected, onPress }) {
-  const Icon = method.Icon;
-  return (
-    <TouchableOpacity
-      activeOpacity={0.86}
-      onPress={onPress}
-      style={[styles.paymentCard, selected && styles.selectedPaymentCard]}
-    >
-      <Icon
-        size={rf(22)}
-        color={selected ? '#FFFFFF' : method.color}
-        strokeWidth={2.3}
-      />
-
-      <Text
-        numberOfLines={1}
-        style={[styles.paymentText, selected && styles.selectedPaymentText]}
-      >
-        {method.title}
-      </Text>
-    </TouchableOpacity>
-  );
-}
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  header: {
-    height: 66,
-    paddingHorizontal: PAGE_PADDING,
+  screen: { flex: 1, backgroundColor: C.bg },
+  flex: { flex: 1 },
+  content: { padding: 14, paddingBottom: 30, gap: 12 },
+  notice: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEF1F2',
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    marginLeft: 5,
-    fontSize: rf(20),
-    lineHeight: rf(25),
-    fontWeight: '900',
-    color: DARK,
-    letterSpacing: -0.35,
-  },
-  cartButton: {
-    width: 43,
-    height: 43,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#EDF0F2',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#111827',
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-    elevation: 2,
-  },
-  cartBadge: {
-    position: 'absolute',
-    right: -2,
-    top: -5,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 4,
-    backgroundColor: '#F97316',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cartBadgeText: {
-    color: '#FFFFFF',
-    fontSize: rf(9),
-    lineHeight: rf(11),
-    fontWeight: '900',
-  },
-  scrollContent: {
-    paddingHorizontal: PAGE_PADDING,
-    paddingTop: 15,
-    paddingBottom: 115,
-    backgroundColor: PAGE_BG,
-  },
-  addressCard: {
-    minHeight: 84,
-    borderRadius: 15,
-    paddingHorizontal: 15,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#EAEEEF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#111827',
-    shadowOpacity: 0.035,
-    shadowRadius: 7,
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    elevation: 2,
-  },
-  locationIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 7,
-    backgroundColor: '#20C760',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addressDetails: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  deliverLabel: {
-    fontSize: rf(9),
-    fontWeight: '900',
-    color: '#98A1AF',
-    letterSpacing: 0.45,
-  },
-  addressName: {
-    marginTop: 3,
-    fontSize: rf(14),
-    lineHeight: rf(17),
-    fontWeight: '900',
-    color: '#3B4354',
-  },
-  addressText: {
-    marginTop: 2,
-    fontSize: rf(11),
-    lineHeight: rf(15),
-    fontWeight: '500',
-    color: MUTED,
-  },
-  changeButton: {
-    height: 31,
-    paddingHorizontal: 17,
-    borderRadius: 16,
-    backgroundColor: '#20C760',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  changeButtonText: {
-    fontSize: rf(11),
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  sectionHeader: {
-    marginTop: 20,
-    marginBottom: 12,
-    paddingHorizontal: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionTitle: {
-    fontSize: rf(16),
-    lineHeight: rf(20),
-    fontWeight: '900',
-    color: DARK,
-  },
-  sectionCount: {
-    fontSize: rf(11),
-    lineHeight: rf(14),
-    fontWeight: '600',
-    color: MUTED,
-  },
-  itemCard: {
-    minHeight: 176,
-    marginBottom: 14,
-    borderRadius: 15,
-    padding: 15,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#EAEEEF',
-    shadowColor: '#111827',
-    shadowOpacity: 0.035,
-    shadowRadius: 7,
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    elevation: 2,
-  },
-  itemTopRow: {
-    flexDirection: 'row',
-  },
-  productImageBox: {
-    width: 76,
-    height: 76,
-    borderRadius: 4,
-    backgroundColor: '#F8FAFB',
-    borderWidth: 1,
-    borderColor: '#EEF1F2',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  productImage: {
-    width: '94%',
-    height: '94%',
-  },
-  productDetails: {
-    flex: 1,
-    marginLeft: 17,
-  },
-  productBrand: {
-    fontSize: rf(9),
-    lineHeight: rf(12),
-    fontWeight: '900',
-    color: '#18A54C',
-    letterSpacing: 0.2,
-  },
-  productName: {
-    marginTop: 2,
-    fontSize: rf(14),
-    lineHeight: rf(18),
-    fontWeight: '900',
-    color: DARK,
-  },
-  productUnit: {
-    marginTop: 2,
-    fontSize: rf(10),
-    lineHeight: rf(13),
-    fontWeight: '500',
-    color: '#9AA3B0',
-  },
-  priceRow: {
-    marginTop: 7,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  productPrice: {
-    fontSize: rf(15),
-    lineHeight: rf(19),
-    fontWeight: '900',
-    color: '#15803D',
-  },
-  oldPrice: {
-    marginLeft: 9,
-    fontSize: rf(10),
-    fontWeight: '500',
-    color: '#AEB5BF',
-    textDecorationLine: 'line-through',
-  },
-  itemControlsRow: {
-    marginTop: 5,
-    paddingLeft: 92,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  quantityControl: {
-    height: 37,
-    minWidth: 94,
-    borderRadius: 19,
-    paddingHorizontal: 3,
-    backgroundColor: '#F8FAFA',
-    borderWidth: 1,
-    borderColor: '#EDF0F2',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  quantityButton: {
-    width: 29,
-    height: 29,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quantityValue: {
-    minWidth: 22,
-    textAlign: 'center',
-    fontSize: rf(12),
-    fontWeight: '900',
-    color: DARK,
-  },
-  removeButton: {
-    height: 27,
-    paddingHorizontal: 12,
+    gap: 10,
+    padding: 12,
     borderRadius: 14,
-    backgroundColor: '#FFF4F4',
-    borderWidth: 1,
-    borderColor: '#FFD6D6',
+    backgroundColor: C.lightAmber,
+  },
+  noticeText: { flex: 1, fontSize: 12.5, fontWeight: '700', color: C.amber },
+  card: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+    gap: 12,
+    padding: 12,
+    borderRadius: 20,
+    backgroundColor: C.white,
+    ...MARKET_SHADOW,
   },
-  removeText: {
-    fontSize: rf(9),
-    lineHeight: rf(12),
-    fontWeight: '800',
-    color: RED,
-  },
-  deliveryBadge: {
-    alignSelf: 'flex-start',
-    marginLeft: 92,
-    marginTop: 9,
-    height: 24,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: '#FFF4E9',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  deliveryBadgeText: {
-    fontSize: rf(8),
-    fontWeight: '900',
-    color: ORANGE,
-  },
-  aiCard: {
-    minHeight: 190,
-    marginTop: 1,
-    borderRadius: 15,
-    paddingHorizontal: 16,
-    paddingTop: 21,
-    paddingBottom: 16,
-    overflow: 'hidden',
-    shadowColor: '#0E9741',
-    shadowOpacity: 0.19,
-    shadowRadius: 11,
-    shadowOffset: {
-      width: 0,
-      height: 7,
-    },
-    elevation: 5,
-  },
-  aiCircle: {
-    position: 'absolute',
-    width: 144,
-    height: 144,
-    borderRadius: 72,
-    right: -39,
-    top: -24,
-    backgroundColor: 'rgba(255,255,255,0.09)',
-  },
-  aiBadge: {
-    alignSelf: 'flex-start',
-    height: 22,
-    paddingHorizontal: 10,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.58)',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  aiBadgeText: {
-    fontSize: rf(8),
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  aiTitle: {
-    marginTop: 12,
-    fontSize: rf(17),
-    lineHeight: rf(21),
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  aiDescription: {
-    marginTop: 6,
-    maxWidth: '84%',
-    fontSize: rf(10),
-    lineHeight: rf(15),
-    fontWeight: '500',
-    color: 'rgba(255,255,255,0.92)',
-  },
-  aiBottomRow: {
-    marginTop: 17,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  growthBadge: {
-    height: 27,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  growthBadgeText: {
-    fontSize: rf(9),
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  aiAddButton: {
-    height: 34,
-    paddingHorizontal: 21,
-    borderRadius: 17,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  aiAddButtonText: {
-    fontSize: rf(11),
-    fontWeight: '900',
-    color: '#16883E',
-  },
-  mainSectionTitle: {
-    marginTop: 19,
-    marginBottom: 11,
-    fontSize: rf(16),
-    lineHeight: rf(20),
-    fontWeight: '900',
-    color: DARK,
-  },
-  couponCard: {
-    minHeight: 73,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#EAEEEF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#111827',
-    shadowOpacity: 0.025,
-    shadowRadius: 6,
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-    elevation: 1,
-  },
-  couponIconBox: {
-    width: 39,
-    height: 39,
-    borderRadius: 8,
-    backgroundColor: '#FFF4E9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  couponDetails: {
-    flex: 1,
-    marginLeft: 13,
-  },
-  couponTitle: {
-    fontSize: rf(14),
-    fontWeight: '900',
-    color: DARK,
-  },
-  couponSubtitle: {
-    marginTop: 3,
-    fontSize: rf(10),
-    fontWeight: '500',
-    color: '#99A2AF',
-  },
-  summaryCard: {
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#EAEEEF',
-    overflow: 'hidden',
-    shadowColor: '#111827',
-    shadowOpacity: 0.025,
-    shadowRadius: 6,
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-    elevation: 1,
-  },
-  summaryContent: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 19,
-  },
-  summaryRow: {
-    marginBottom: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  summaryLabel: {
-    fontSize: rf(11),
-    lineHeight: rf(14),
-    fontWeight: '500',
-    color: MUTED,
-  },
-  summaryValue: {
-    fontSize: rf(11),
-    lineHeight: rf(14),
-    fontWeight: '900',
-    color: DARK,
-  },
-  greenSummaryValue: {
-    color: '#169447',
-  },
-  summaryDivider: {
-    height: 1,
-    marginTop: 1,
-    marginBottom: 16,
-    borderTopWidth: 1,
-    borderStyle: 'dashed',
-    borderTopColor: '#E6EAEC',
-  },
-  totalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  totalLabel: {
-    fontSize: rf(16),
-    lineHeight: rf(20),
-    fontWeight: '900',
-    color: DARK,
-  },
-  totalValue: {
-    fontSize: rf(22),
-    lineHeight: rf(27),
-    fontWeight: '900',
-    color: '#16883E',
-  },
-  savingsBar: {
-    minHeight: 41,
-    marginTop: 13,
-    borderRadius: 7,
-    backgroundColor: '#EAFBF0',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    gap: 5,
-  },
-  savingsText: {
-    fontSize: rf(9),
-    fontWeight: '600',
-    color: '#16883E',
-  },
-  savingsAmount: {
-    fontWeight: '900',
-  },
-  paymentGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 11,
-  },
-  paymentCard: {
-    width: '31.7%',
-    height: 82,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E9EDEE',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#111827',
-    shadowOpacity: 0.035,
-    shadowRadius: 7,
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    elevation: 2,
-  },
-  selectedPaymentCard: {
-    backgroundColor: '#20C760',
-    borderColor: '#20C760',
-    shadowColor: '#20C760',
-    shadowOpacity: 0.2,
-    shadowRadius: 9,
-    shadowOffset: {
-      width: 0,
-      height: 5,
-    },
-    elevation: 4,
-  },
-  paymentText: {
-    marginTop: 8,
-    fontSize: rf(8),
-    lineHeight: rf(11),
-    fontWeight: '800',
-    color: '#3F4859',
-    textAlign: 'center',
-  },
-  selectedPaymentText: {
-    color: '#FFFFFF',
-  },
+  unavailable: { opacity: 0.75, alignItems: 'center' },
+  imageBox: { borderRadius: 15, padding: 6, backgroundColor: '#F3F7F4' },
+  image: { width: 72, height: 88, borderRadius: 10, backgroundColor: 'transparent' },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  bottomRow: { justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+  name: { fontSize: 14, fontWeight: '900', color: C.dark },
+  meta: { marginTop: 2, fontSize: 11.5, fontWeight: '700', color: C.muted },
+  price: { fontSize: 16, fontWeight: '900', color: C.dark },
+  removeText: { fontSize: 12.5, fontWeight: '900', color: C.red },
+  shipments: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  clear: { alignSelf: 'center', padding: 10 },
   bottomBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: PAGE_PADDING,
-    paddingTop: 14,
-    paddingBottom: 13,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#E9EDEE',
-  },
-  checkoutButton: {
-    height: 53,
-    borderRadius: 11,
-    backgroundColor: '#16883E',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-    shadowColor: '#16883E',
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    elevation: 6,
+    gap: 16,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    backgroundColor: C.white,
+    ...MARKET_SHADOW_STRONG,
   },
-  checkoutText: {
-    fontSize: rf(17),
-    lineHeight: rf(21),
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 0.1,
-  },
+  total: { fontSize: 20, fontWeight: '900', color: C.dark },
 });

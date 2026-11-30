@@ -1,220 +1,218 @@
 import React from 'react';
 import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
-  StyleSheet,
+  ActivityIndicator,
   Dimensions,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { Heart, ShoppingCart, Star } from 'lucide-react-native';
-import {useTranslation} from 'react-i18next';
-import {tOpt} from '../../utils/tOpt';
+import { Plus, Star } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
+
+import { ProductImage } from './agriUi';
+import { MARKET_COLORS as C, MARKET_SHADOW } from '../market/theme';
+import { formatRupees } from '../../utils/marketFormat';
+
 const { width } = Dimensions.get('window');
-const GREEN = '#16883E';
-const rf = size => {
-  const scale = width / 390;
-  return Math.max(size - 2, Math.min(size * scale, size + 2));
-};
-export default function ProductCard({ product, compact = false, onPress }) {
-  const {t} = useTranslation();
+export const SIDE_PADDING = 14;
+export const CARD_GAP = 12;
+export const CARD_WIDTH = (width - SIDE_PADDING * 2 - CARD_GAP) / 2;
+
+export default function ProductCard({ product, onPress, onAdd, busy, compact }) {
+  const { t } = useTranslation();
+  const variant = product.variants.find(v => v._id === product.defaultVariantId);
+
   return (
     <TouchableOpacity
-      activeOpacity={0.9}
+      activeOpacity={0.92}
       onPress={onPress}
-      style={[styles.card, compact && styles.compactCard]}
+      style={[styles.card, compact && styles.compact]}
     >
-      {!!product.badge && (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{product.badge}</Text>
-        </View>
-      )}
+      <View style={[styles.imageBox, compact && styles.imageBoxCompact]}>
+        <ProductImage
+          uri={product.images?.[0]}
+          style={[styles.image, !product.inStock && styles.faded]}
+          iconSize={38}
+        />
 
-      <TouchableOpacity activeOpacity={0.8} style={styles.heartBtn}>
-        <Heart size={17} color="#64748B" strokeWidth={2.3} />
-      </TouchableOpacity>
+        {product.discount > 0 && (
+          <View style={styles.discountBadge}>
+            <Text style={styles.discountText}>
+              {t('agriShop.percentOff', { percent: product.discount })}
+            </Text>
+          </View>
+        )}
 
-      <Image
-        source={product.image}
-        style={[styles.image, compact && styles.compactImage]}
-        resizeMode="contain"
-      />
+        {product.totalReviews > 0 && (
+          <View style={styles.rating}>
+            <Star size={10} color={C.gold} fill={C.gold} />
+            <Text style={styles.ratingText}>{product.rating}</Text>
+            <Text style={styles.reviews}>({product.totalReviews})</Text>
+          </View>
+        )}
 
-      <Text style={styles.brand}>{product.brand}</Text>
-      <Text numberOfLines={2} style={styles.name}>
-        {tOpt(product.name)}
-      </Text>
-
-      <View style={styles.ratingRow}>
-        <Star size={12} color="#F97316" fill="#F97316" />
-        <Text style={styles.rating}>{product.rating}</Text>
-        <Text style={styles.reviews}>({product.reviews})</Text>
-      </View>
-
-      <View style={styles.priceRow}>
-        <Text style={styles.price}>{product.price}</Text>
-        {!!product.discount && (
-          <Text style={styles.discount}>{product.discount}</Text>
+        {!product.inStock && (
+          <View style={styles.soldOutBand}>
+            <Text style={styles.soldOutText}>{t('agriShop.outOfStock')}</Text>
+          </View>
         )}
       </View>
 
-      {!!product.oldPrice && (
-        <Text style={styles.oldPrice}>{product.oldPrice}</Text>
-      )}
+      <View style={styles.body}>
+        <Text style={styles.brand} numberOfLines={1}>
+          {product.brand || ' '}
+        </Text>
+        <Text style={styles.name} numberOfLines={2}>
+          {product.name}
+        </Text>
+        {!!variant?.label && (
+          <View style={styles.pack}>
+            <Text style={styles.packText} numberOfLines={1}>
+              {variant.label}
+            </Text>
+          </View>
+        )}
 
-      {!compact && (
-        <TouchableOpacity activeOpacity={0.9} style={styles.cartBtn}>
-          <ShoppingCart size={14} color={GREEN} strokeWidth={2.5} />
-          <Text style={styles.cartText}>{t('productCard.addToCart')}</Text>
-        </TouchableOpacity>
-      )}
+        <View style={styles.footer}>
+          <View style={styles.prices}>
+            <Text style={styles.price} numberOfLines={1}>
+              {formatRupees(product.price)}
+            </Text>
+            <Text style={styles.mrp} numberOfLines={1}>
+              {product.mrp > product.price ? formatRupees(product.mrp) : ' '}
+            </Text>
+          </View>
 
-      {compact && (
-        <TouchableOpacity activeOpacity={0.9} style={styles.compactCartBtn}>
-          <Text style={styles.compactCartText}>{t('productCard.addToCart')}</Text>
-        </TouchableOpacity>
-      )}
+          {!compact && product.inStock && (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              disabled={busy}
+              onPress={onAdd}
+              hitSlop={6}
+              style={styles.addButton}
+              accessibilityRole="button"
+              accessibilityLabel={t('agriShop.addToCart')}
+            >
+              {busy ? (
+                <ActivityIndicator size="small" color={C.white} />
+              ) : (
+                <Plus size={20} color={C.white} strokeWidth={3} />
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
     </TouchableOpacity>
   );
 }
+
 const styles = StyleSheet.create({
   card: {
-    width: (width - width * 0.074 - 16) / 2,
-    minHeight: 286,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    padding: 14,
+    width: CARD_WIDTH,
+    padding: 7,
+    borderRadius: 20,
+    backgroundColor: C.white,
     borderWidth: 1,
-    borderColor: '#EEF2F7',
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    elevation: 3,
+    borderColor: '#EDF1EF',
+    ...MARKET_SHADOW,
   },
-  compactCard: {
-    width: width * 0.36,
-    minHeight: 242,
+  compact: { width: width * 0.41 },
+  imageBox: {
+    height: 138,
+    borderRadius: 15,
+    backgroundColor: '#F3F7F4',
+    overflow: 'hidden',
   },
-  badge: {
+  imageBoxCompact: { height: 120 },
+  image: { flex: 1, margin: 10, backgroundColor: 'transparent' },
+  faded: { opacity: 0.45 },
+  discountBadge: {
     position: 'absolute',
-    left: 12,
-    top: 12,
-    height: 20,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    backgroundColor: GREEN,
-    zIndex: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
+    left: 0,
+    top: 0,
+    borderBottomRightRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    backgroundColor: C.orange,
   },
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: rf(8),
-    fontWeight: '900',
-  },
-  heartBtn: {
+  discountText: { color: C.white, fontSize: 10, fontWeight: '900' },
+  rating: {
     position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    zIndex: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  image: {
-    width: '100%',
-    height: 112,
-    marginTop: 18,
-  },
-  compactImage: {
-    height: 106,
-  },
-  brand: {
-    marginTop: 10,
-    fontSize: rf(9),
-    fontWeight: '900',
-    color: '#CBD5E1',
-  },
-  name: {
-    marginTop: 2,
-    fontSize: rf(14),
-    lineHeight: rf(17),
-    fontWeight: '900',
-    color: '#111827',
-  },
-  ratingRow: {
-    marginTop: 7,
+    left: 6,
+    bottom: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    backgroundColor: 'rgba(255,255,255,0.95)',
   },
-  rating: {
-    fontSize: rf(11),
+  ratingText: { fontSize: 10.5, fontWeight: '900', color: C.dark },
+  reviews: { fontSize: 9.5, fontWeight: '700', color: C.muted },
+  soldOutBand: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: '40%',
+    paddingVertical: 5,
+    backgroundColor: 'rgba(21,28,43,0.78)',
+  },
+  soldOutText: {
+    color: C.white,
+    fontSize: 11,
     fontWeight: '900',
-    color: '#111827',
+    textAlign: 'center',
   },
-  reviews: {
-    fontSize: rf(10),
+  body: { flexGrow: 1, paddingHorizontal: 5, paddingTop: 9, paddingBottom: 3 },
+  brand: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: C.green,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  name: {
+    marginTop: 3,
+    fontSize: 13.5,
+    lineHeight: 18,
+    minHeight: 36,
+    fontWeight: '800',
+    color: C.dark,
+  },
+  pack: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    marginTop: 6,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  packText: { fontSize: 10.5, fontWeight: '800', color: C.text },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 'auto',
+    paddingTop: 8,
+  },
+  prices: { flex: 1 },
+  price: { fontSize: 17, fontWeight: '900', color: C.dark },
+  mrp: {
+    fontSize: 11,
     fontWeight: '700',
     color: '#94A3B8',
-  },
-  priceRow: {
-    marginTop: 7,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  price: {
-    fontSize: rf(18),
-    fontWeight: '900',
-    color: '#111827',
-  },
-  discount: {
-    fontSize: rf(10),
-    fontWeight: '900',
-    color: GREEN,
-  },
-  oldPrice: {
-    marginTop: 4,
-    fontSize: rf(11),
-    color: '#CBD5E1',
-    fontWeight: '800',
     textDecorationLine: 'line-through',
   },
-  cartBtn: {
-    marginTop: 14,
-    height: 38,
+  addButton: {
+    width: 36,
+    height: 36,
     borderRadius: 12,
-    borderWidth: 1.4,
-    borderColor: GREEN,
-    flexDirection: 'row',
+    backgroundColor: C.green,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-  },
-  cartText: {
-    fontSize: rf(12),
-    fontWeight: '900',
-    color: GREEN,
-  },
-  compactCartBtn: {
-    marginTop: 12,
-    height: 34,
-    borderRadius: 11,
-    backgroundColor: GREEN,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compactCartText: {
-    fontSize: rf(11),
-    fontWeight: '900',
-    color: '#FFFFFF',
   },
 });

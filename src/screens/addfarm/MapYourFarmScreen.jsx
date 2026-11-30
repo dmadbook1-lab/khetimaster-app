@@ -19,7 +19,9 @@ import {
   ActivityIndicator,
 } from 'react-native';
 
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+
+import {useSelector} from 'react-redux';
 
 import {WebView} from 'react-native-webview';
 
@@ -31,10 +33,10 @@ import {
   RotateCcw,
   LocateFixed,
   Layers,
+  CircleHelp,
   Plus,
-  Minus,
-  MapPin,
   X,
+  MapPin,
   Ruler,
   Maximize2,
   Trash2,
@@ -42,6 +44,17 @@ import {
 } from 'lucide-react-native';
 
 import {useLocation} from '../../context/LocationContext';
+
+import PlaceSearchBar from '../../components/addfarm/PlaceSearchBar';
+import {
+  FarmMapGuideCard,
+  FarmMapHint,
+} from '../../components/addfarm/FarmMapGuide';
+
+import {
+  selectFarmFields,
+  selectFarmFieldsLoading,
+} from '../../redux/slices/farmFieldSlice';
 
 const {width, height} = Dimensions.get('window');
 
@@ -73,6 +86,9 @@ export default function MapYourFarmScreen({
   const { t } = useTranslation();
   const webRef = useRef(null);
 
+  // Stops a late GPS update pulling the map away from a searched place.
+  const searchedRef = useRef(false);
+
   const drawerAnim = useRef(
     new Animated.Value(height),
   ).current;
@@ -90,7 +106,15 @@ export default function MapYourFarmScreen({
 
   const [perimeter, setPerimeter] = useState(0);
 
-  const [showTip, setShowTip] = useState(true);
+  const insets = useSafeAreaInsets();
+
+  // Instructions are only for people who haven't added a farm yet.
+  const farms = useSelector(selectFarmFields);
+  const farmsLoading = useSelector(selectFarmFieldsLoading);
+  const isFirstFarm = !farmsLoading && farms.length === 0;
+
+  // null = automatic; true / false = opened or closed by the user.
+  const [guideChoice, setGuideChoice] = useState(null);
 
   const [drawerVisible, setDrawerVisible] =
     useState(false);
@@ -99,7 +123,7 @@ export default function MapYourFarmScreen({
     useState(false);
 
   const [drawing, setDrawing] =
-    useState(true);
+    useState(false);
 
   const html = useMemo(
     () => createLeafletHtml(),
@@ -129,7 +153,7 @@ export default function MapYourFarmScreen({
       Number(location.latitude),
       Number(location.longitude),
       Number(location.accuracy || 30),
-      true,
+      !searchedRef.current,
     );
   }, [
     mapReady,
@@ -204,6 +228,23 @@ export default function MapYourFarmScreen({
     },
     [],
   );
+
+  /*
+   * ------------------------------------------------
+   * ADDRESS SEARCH
+   * ------------------------------------------------
+   */
+
+  const handleSelectPlace = useCallback(place => {
+    searchedRef.current = true;
+
+    webRef.current?.postMessage(
+      JSON.stringify({
+        action: 'showSearchPlace',
+        ...place,
+      }),
+    );
+  }, []);
 
   /*
    * ------------------------------------------------
@@ -431,6 +472,10 @@ export default function MapYourFarmScreen({
 
           setPoints(normalized);
 
+          if (normalized.length > 0) {
+            setGuideChoice(false);
+          }
+
           setArea(
             Number(
               data.areaHectares || 0,
@@ -464,18 +509,16 @@ export default function MapYourFarmScreen({
    * ------------------------------------------------
    */
 
-  const startDrawing = () => {
-    setPoints([]);
+  // The map ignores taps until this is switched on with the + button.
+  // The map replies with DRAWING_STARTED / DRAWING_STOPPED.
+  const enableDrawing = () => {
+    setGuideChoice(false);
 
-    setArea(0);
+    sendToMap('enableDrawing');
+  };
 
-    setPerimeter(0);
-
-    setDrawing(true);
-
-    sendToMap(
-      'startDrawing',
-    );
+  const disableDrawing = () => {
+    sendToMap('disableDrawing');
   };
 
   const undoPoint = () => {
@@ -492,6 +535,9 @@ export default function MapYourFarmScreen({
     sendToMap(
       'clearAllCoordinates',
     );
+
+    // Back to the starting state: tap + to mark again.
+    disableDrawing();
   };
 
   /*
@@ -506,6 +552,27 @@ export default function MapYourFarmScreen({
   const acres =
     Number(area || 0) *
     2.47105;
+
+  const showGuide =
+    guideChoice ??
+    (isFirstFarm && points.length === 0);
+
+  const hasPoints = points.length > 0;
+
+  const topOffset = insets.top + 10;
+
+  const bottomOffset = insets.bottom + 14;
+
+  // Floating items move up when the action bar is showing.
+  const floatingBottom =
+    bottomOffset + (hasPoints ? 70 : 0);
+
+  const showAddButton =
+    !drawerVisible && !hasPoints && !showGuide;
+
+  const showLocationBanner =
+    !location &&
+    (locationLoading || Boolean(locationError));
 
   /*
    * ------------------------------------------------
@@ -653,78 +720,14 @@ export default function MapYourFarmScreen({
    */
 
   return (
-    <SafeAreaView
-      style={styles.safeArea}
-      edges={['top']}
+    <View
+      style={styles.screen}
     >
       <StatusBar
-        barStyle="dark-content"
-        backgroundColor="#E8F0EF"
+        translucent
+        barStyle="light-content"
+        backgroundColor="transparent"
       />
-
-      {/* HEADER */}
-
-      <View
-        style={styles.header}
-      >
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={
-            styles.backButton
-          }
-          onPress={() =>
-            navigation.goBack()
-          }
-        >
-          <ArrowLeft
-            size={23}
-            color={DARK_GREEN}
-            strokeWidth={2.5}
-          />
-        </TouchableOpacity>
-
-        <View
-          style={
-            styles.headerCenter
-          }
-        >
-          <Text
-            style={
-              styles.headerTitle
-            }
-          >
-            {t('mapFarm.title')}
-          </Text>
-
-          <Text
-            style={
-              styles.headerSubtitle
-            }
-          >
-            {t('mapFarm.subtitle')}
-          </Text>
-        </View>
-
-        <View
-          style={
-            styles.pointsBadge
-          }
-        >
-          <MapPin
-            size={14}
-            color={YELLOW}
-            fill={YELLOW}
-          />
-
-          <Text
-            style={
-              styles.pointsText
-            }
-          >
-            {points.length}
-          </Text>
-        </View>
-      </View>
 
       {/* MAP */}
 
@@ -775,9 +778,10 @@ export default function MapYourFarmScreen({
         {locationLoading &&
           !location && (
             <View
-              style={
-                styles.locationLoading
-              }
+              style={[
+                styles.locationLoading,
+                {top: topOffset + 62},
+              ]}
             >
               <ActivityIndicator
                 size="small"
@@ -805,9 +809,10 @@ export default function MapYourFarmScreen({
               activeOpacity={
                 0.85
               }
-              style={
-                styles.locationError
-              }
+              style={[
+                styles.locationError,
+                {top: topOffset + 62},
+              ]}
               onPress={
                 handleLocate
               }
@@ -852,153 +857,67 @@ export default function MapYourFarmScreen({
             </TouchableOpacity>
           )}
 
-        {/* TIP */}
+        {/* DARK EDGE behind the status bar icons */}
 
-        {showTip && (
-          <View
-            style={
-              styles.tipCard
-            }
-          >
-            <View
-              style={
-                styles.tipIcon
-              }
-            >
-              <MapPin
-                size={19}
-                color={
-                  YELLOW
-                }
-                fill={
-                  YELLOW
-                }
-              />
-            </View>
-
-            <View
-              style={
-                styles.tipContent
-              }
-            >
-              <Text
-                style={
-                  styles.tipTitle
-                }
-              >
-                {t('mapFarm.mark_boundary')}
-              </Text>
-
-              <Text
-                style={
-                  styles.tipText
-                }
-              >
-                {t('mapFarm.tap_corners')}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              onPress={() =>
-                setShowTip(false)
-              }
-              style={
-                styles.tipClose
-              }
-            >
-              <X
-                size={18}
-                color="#94A3B8"
-              />
-            </TouchableOpacity>
-          </View>
-        )}
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            'rgba(0,0,0,.45)',
+            'rgba(0,0,0,0)',
+          ]}
+          style={[
+            styles.topShade,
+            {height: topOffset + 40},
+          ]}
+        />
 
         {/* MAP CONTROLS */}
 
-        <View
-          style={
-            styles.mapControls
-          }
-        >
-          <MapControl
-            Icon={
-              LocateFixed
-            }
-            onPress={
-              handleLocate
-            }
-          />
-
-          <MapControl
-            Icon={Layers}
-            onPress={() =>
-              sendToMap(
-                'toggleLayer',
-              )
-            }
-          />
-
+        {!showGuide && (
           <View
-            style={
-              styles.controlDivider
-            }
-          />
-
-          <MapControl
-            Icon={Plus}
-            onPress={() =>
-              sendToMap(
-                'zoomIn',
-              )
-            }
-          />
-
-          <MapControl
-            Icon={Minus}
-            onPress={() =>
-              sendToMap(
-                'zoomOut',
-              )
-            }
-          />
-        </View>
-
-        {/* LOCATION PILL */}
-
-        {location && (
-          <View
-            style={
-              styles.locationPill
-            }
+            style={[
+              styles.mapControls,
+              {bottom: floatingBottom},
+            ]}
           >
-            <View
-              style={
-                styles.locationDot
+            {isFirstFarm && (
+              <MapControl
+                Icon={CircleHelp}
+                label={t('mapFarm.guide_title')}
+                onPress={() =>
+                  setGuideChoice(true)
+                }
+              />
+            )}
+
+            <MapControl
+              Icon={Layers}
+              label={t('mapFarm.change_layer')}
+              onPress={() =>
+                sendToMap(
+                  'toggleLayer',
+                )
               }
             />
 
-            <Text
-              style={
-                styles.locationPillText
+            <MapControl
+              Icon={LocateFixed}
+              label={t('farmForm.current_location')}
+              onPress={
+                handleLocate
               }
-              numberOfLines={1}
-            >
-              {location.city ||
-                location.district ||
-                location.state ||
-                t('farmForm.current_location')}
-            </Text>
+            />
           </View>
         )}
 
         {/* LIVE AREA */}
 
-        {points.length >= 3 && (
+        {!showGuide && points.length >= MIN_POINTS && (
           <View
-            style={
-              styles.liveAreaPill
-            }
+            style={[
+              styles.liveAreaPill,
+              {bottom: floatingBottom},
+            ]}
           >
             <View
               style={
@@ -1032,15 +951,114 @@ export default function MapYourFarmScreen({
             </View>
           </View>
         )}
+
+        {/* FIRST FARM HELP */}
+
+        {isFirstFarm &&
+          !showGuide &&
+          !showLocationBanner && (
+            <FarmMapHint
+              drawing={drawing}
+              pointCount={points.length}
+              minPoints={MIN_POINTS}
+              style={{top: topOffset + 62}}
+            />
+          )}
+
+        {showGuide && (
+          <FarmMapGuideCard
+            onClose={() =>
+              setGuideChoice(false)
+            }
+            style={{bottom: bottomOffset}}
+          />
+        )}
+
+        {/* BACK + ADDRESS SEARCH */}
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={[
+            styles.backButton,
+            {top: topOffset},
+          ]}
+          onPress={() =>
+            navigation.goBack()
+          }
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+        >
+          <ArrowLeft
+            size={22}
+            color={DARK_GREEN}
+            strokeWidth={2.5}
+          />
+        </TouchableOpacity>
+
+        <PlaceSearchBar
+          origin={location}
+          onSelectPlace={handleSelectPlace}
+          onClear={() =>
+            sendToMap(
+              'clearSearchPlace',
+            )
+          }
+          onFocus={() =>
+            setGuideChoice(false)
+          }
+          style={[
+            styles.searchBar,
+            {top: topOffset},
+          ]}
+        />
       </View>
+
+      {/* ADD FARM (+), or cancel while no corner is marked yet */}
+
+      {showAddButton && (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={[
+            styles.addButton,
+            drawing && styles.addButtonCancel,
+            {bottom: bottomOffset},
+          ]}
+          onPress={
+            drawing
+              ? disableDrawing
+              : enableDrawing
+          }
+          accessibilityRole="button"
+          accessibilityLabel={t(
+            drawing
+              ? 'mapFarm.stop_marking'
+              : 'mapFarm.start_marking',
+          )}
+        >
+          {drawing ? (
+            <X
+              size={28}
+              color={DARK_GREEN}
+              strokeWidth={2.8}
+            />
+          ) : (
+            <Plus
+              size={32}
+              color="#FFFFFF"
+              strokeWidth={2.8}
+            />
+          )}
+        </TouchableOpacity>
+      )}
 
       {/* BOTTOM DRAWING BAR */}
 
-      {!drawerVisible && (
+      {!drawerVisible && hasPoints && !showGuide && (
         <View
-          style={
-            styles.bottomBar
-          }
+          style={[
+            styles.bottomBar,
+            {bottom: bottomOffset},
+          ]}
         >
           <TouchableOpacity
             activeOpacity={0.8}
@@ -1167,6 +1185,7 @@ export default function MapYourFarmScreen({
           <Animated.View
             style={[
               styles.summarySheet,
+              {paddingBottom: insets.bottom + 20},
               {
                 transform: [
                   {
@@ -1372,7 +1391,7 @@ export default function MapYourFarmScreen({
           </Animated.View>
         </View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -1384,6 +1403,7 @@ export default function MapYourFarmScreen({
 
 function MapControl({
   Icon,
+  label,
   onPress,
 }) {
   return (
@@ -1393,6 +1413,8 @@ function MapControl({
         styles.mapControl
       }
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
     >
       <Icon
         size={20}
@@ -1590,7 +1612,7 @@ let map = null;
 
 let currentLayer = 'satellite';
 
-let isDrawing = true;
+let isDrawing = false;
 
 let points = [];
 
@@ -1603,6 +1625,8 @@ let polyline = null;
 let userMarker = null;
 
 let userCircle = null;
+
+let searchMarker = null;
 
 /*
  * CropGen uses Google satellite imagery.
@@ -2239,6 +2263,88 @@ function setUserLocation(
 
 /*
  * ------------------------------------------
+ * SEARCHED PLACE
+ * ------------------------------------------
+ */
+
+function clearSearchPlace() {
+
+  if (searchMarker) {
+    map.removeLayer(searchMarker);
+    searchMarker = null;
+  }
+
+}
+
+function showSearchPlace(
+  latitude,
+  longitude,
+  viewport
+) {
+
+  latitude = Number(latitude);
+  longitude = Number(longitude);
+
+  if (
+    !map ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude)
+  ) {
+    return;
+  }
+
+  clearSearchPlace();
+
+  /*
+   * Not interactive, so a corner can be
+   * marked right where the pin is.
+   */
+
+  searchMarker =
+    L.circleMarker(
+      [latitude, longitude],
+      {
+        radius:8,
+        color:'#FFFFFF',
+        weight:3,
+        fillColor:'#DC2626',
+        fillOpacity:1,
+        interactive:false
+      }
+    ).addTo(map);
+
+  /*
+   * Fit large areas (town, district);
+   * zoom close for exact spots.
+   */
+
+  if (
+    viewport &&
+    viewport.low &&
+    viewport.high
+  ) {
+
+    map.fitBounds(
+      [
+        [viewport.low.latitude, viewport.low.longitude],
+        [viewport.high.latitude, viewport.high.longitude]
+      ],
+      { maxZoom:18 }
+    );
+
+  } else {
+
+    map.setView(
+      [latitude, longitude],
+      18
+    );
+
+  }
+
+}
+
+/*
+ * ------------------------------------------
  * LAYER
  * ------------------------------------------
  */
@@ -2328,6 +2434,32 @@ function handleMessage(
 
     if (
       data.action ===
+      'enableDrawing'
+    ) {
+
+      isDrawing = true;
+
+      send({
+        type:'DRAWING_STARTED'
+      });
+
+    }
+
+    if (
+      data.action ===
+      'disableDrawing'
+    ) {
+
+      isDrawing = false;
+
+      send({
+        type:'DRAWING_STOPPED'
+      });
+
+    }
+
+    if (
+      data.action ===
       'undo'
     ) {
 
@@ -2368,6 +2500,28 @@ function handleMessage(
     ) {
 
       toggleLayer();
+
+    }
+
+    if (
+      data.action ===
+      'showSearchPlace'
+    ) {
+
+      showSearchPlace(
+        data.latitude,
+        data.longitude,
+        data.viewport
+      );
+
+    }
+
+    if (
+      data.action ===
+      'clearSearchPlace'
+    ) {
+
+      clearSearchPlace();
 
     }
 
@@ -2425,138 +2579,41 @@ initMap();
 const styles =
   StyleSheet.create({
 
-    safeArea: {
+    screen: {
       flex:1,
-
-      backgroundColor:
-        '#FFFFFF',
+      backgroundColor:'#1F2937',
     },
 
     /*
-     * HEADER
+     * TOP BAR
      */
 
-    header: {
-      height:
-        isSmall
-          ? 68
-          : 74,
-
-      paddingHorizontal:
-        isSmall
-          ? 12
-          : 18,
-
-      backgroundColor:
-        '#E8F0EF',
-
-      flexDirection:'row',
-
-      alignItems:'center',
-
-      justifyContent:
-        'space-between',
-
-      zIndex:5,
-    },
-
     backButton: {
-      width:
-        isSmall
-          ? 44
-          : 50,
-
-      height:
-        isSmall
-          ? 44
-          : 50,
-
-      borderRadius:25,
-
-      backgroundColor:
-        '#FFFFFF',
-
+      position:'absolute',
+      left:14,
+      width:50,
+      height:50,
+      borderRadius:16,
+      backgroundColor:'#FFFFFF',
       alignItems:'center',
-
       justifyContent:'center',
-
-      elevation:4,
-
+      zIndex:20,
+      elevation:9,
       shadowColor:'#000',
-
-      shadowOpacity:.06,
-
-      shadowRadius:8,
-
-      shadowOffset:{
-        width:0,
-        height:3,
-      },
+      shadowOpacity:.12,
+      shadowRadius:10,
+      shadowOffset:{width:0, height:4},
     },
 
-    headerCenter: {
-      flex:1,
-
-      marginHorizontal:12,
-
-      alignItems:'center',
+    searchBar: {
+      left:72,
     },
 
-    headerTitle: {
-      fontSize:
-        rf(19),
-
-      color:
-        DARK_GREEN,
-
-      fontWeight:'900',
-    },
-
-    headerSubtitle: {
-      marginTop:2,
-
-      fontSize:
-        rf(10.5),
-
-      color:'#66817D',
-
-      fontWeight:'600',
-    },
-
-    pointsBadge: {
-      minWidth:
-        isSmall
-          ? 46
-          : 52,
-
-      height:
-        isSmall
-          ? 34
-          : 38,
-
-      paddingHorizontal:10,
-
-      borderRadius:20,
-
-      backgroundColor:
-        DARK_GREEN,
-
-      alignItems:'center',
-
-      justifyContent:'center',
-
-      flexDirection:'row',
-
-      gap:5,
-    },
-
-    pointsText: {
-      fontSize:
-        rf(13),
-
-      color:'#FFFFFF',
-
-      fontWeight:'900',
+    topShade: {
+      position:'absolute',
+      top:0,
+      left:0,
+      right:0,
     },
 
     /*
@@ -2584,8 +2641,6 @@ const styles =
 
     locationLoading: {
       position:'absolute',
-
-      top:92,
 
       alignSelf:'center',
 
@@ -2618,8 +2673,6 @@ const styles =
 
     locationError: {
       position:'absolute',
-
-      top:14,
 
       left:14,
 
@@ -2686,213 +2739,33 @@ const styles =
      * TIP
      */
 
-    tipCard: {
-      position:'absolute',
-
-      top:14,
-
-      left:14,
-
-      right:14,
-
-      minHeight:70,
-
-      borderRadius:20,
-
-      backgroundColor:
-        '#FFFFFF',
-
-      flexDirection:'row',
-
-      alignItems:'center',
-
-      paddingHorizontal:12,
-
-      elevation:8,
-
-      shadowColor:'#000',
-
-      shadowOpacity:.08,
-
-      shadowRadius:12,
-
-      shadowOffset:{
-        width:0,
-
-        height:5,
-      },
-    },
-
-    tipIcon: {
-      width:42,
-
-      height:42,
-
-      borderRadius:14,
-
-      backgroundColor:
-        '#FFF8D9',
-
-      alignItems:'center',
-
-      justifyContent:'center',
-    },
-
-    tipContent: {
-      flex:1,
-
-      marginLeft:11,
-    },
-
-    tipTitle: {
-      fontSize:
-        rf(13),
-
-      color:DARK,
-
-      fontWeight:'900',
-    },
-
-    tipText: {
-      marginTop:3,
-
-      fontSize:
-        rf(11),
-
-      lineHeight:
-        rf(15),
-
-      color:'#64748B',
-
-      fontWeight:'600',
-    },
-
-    tipClose: {
-      width:34,
-
-      height:34,
-
-      borderRadius:17,
-
-      alignItems:'center',
-
-      justifyContent:'center',
-    },
-
     /*
      * MAP CONTROLS
      */
 
     mapControls: {
       position:'absolute',
-
       right:14,
-
-      top:
-        height < 700
-          ? height * .22
-          : height * .25,
-
-      backgroundColor:
-        '#FFFFFF',
-
-      borderRadius:18,
-
-      padding:5,
-
-      elevation:7,
-
-      shadowColor:'#000',
-
-      shadowOpacity:.08,
-
-      shadowRadius:10,
-
-      shadowOffset:{
-        width:0,
-
-        height:4,
-      },
+      gap:10,
     },
 
     mapControl: {
-      width:
-        isSmall
-          ? 42
-          : 46,
-
-      height:
-        isSmall
-          ? 42
-          : 46,
-
-      borderRadius:14,
-
+      width:48,
+      height:48,
+      borderRadius:16,
+      backgroundColor:'#FFFFFF',
       alignItems:'center',
-
       justifyContent:'center',
-    },
-
-    controlDivider: {
-      height:1,
-
-      marginHorizontal:7,
-
-      backgroundColor:
-        '#E5E7EB',
+      elevation:7,
+      shadowColor:'#000',
+      shadowOpacity:.12,
+      shadowRadius:8,
+      shadowOffset:{width:0, height:4},
     },
 
     /*
      * LOCATION PILL
      */
-
-    locationPill: {
-      position:'absolute',
-
-      left:14,
-
-      bottom:20,
-
-      height:38,
-
-      paddingHorizontal:12,
-
-      borderRadius:20,
-
-      backgroundColor:
-        'rgba(255,255,255,.96)',
-
-      flexDirection:'row',
-
-      alignItems:'center',
-
-      elevation:5,
-
-      maxWidth:
-        width * .55,
-    },
-
-    locationDot: {
-      width:9,
-
-      height:9,
-
-      borderRadius:5,
-
-      backgroundColor:
-        '#2563EB',
-
-      marginRight:8,
-    },
-
-    locationPillText: {
-      fontSize:
-        rf(11),
-
-      color:'#334155',
-
-      fontWeight:'800',
-    },
 
     /*
      * AREA PILL
@@ -2901,9 +2774,7 @@ const styles =
     liveAreaPill: {
       position:'absolute',
 
-      right:14,
-
-      bottom:20,
+      left:14,
 
       height:58,
 
@@ -2984,11 +2855,6 @@ const styles =
       left:14,
 
       right:14,
-
-      bottom:
-        Platform.OS === 'ios'
-          ? 25
-          : 18,
 
       flexDirection:'row',
 
@@ -3095,6 +2961,33 @@ const styles =
 
         height:4,
       },
+    },
+
+    /*
+     * ADD BUTTON
+     */
+
+    addButton: {
+      position:'absolute',
+      alignSelf:'center',
+      width:64,
+      height:64,
+      borderRadius:32,
+      backgroundColor:DARK_GREEN,
+      borderWidth:3,
+      borderColor:'#FFFFFF',
+      alignItems:'center',
+      justifyContent:'center',
+      elevation:9,
+      shadowColor:'#000',
+      shadowOpacity:.2,
+      shadowRadius:10,
+      shadowOffset:{width:0, height:5},
+    },
+
+    addButtonCancel: {
+      backgroundColor:'#FFFFFF',
+      borderColor:DARK_GREEN,
     },
 
     /*
