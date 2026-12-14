@@ -45,6 +45,9 @@ const initialState = {
 
   creators: [],
 
+  // communityId -> ids of posts I shared there this session
+  groupNewPosts: {},
+
   following: {},
 
   creating: false,
@@ -321,6 +324,14 @@ const communitySlice = createSlice({
         if (!post) return;
 
         upsert(state, [post]);
+
+        // community posts stay out of the public feeds
+        if (post.community) {
+          const ids = state.groupNewPosts[post.community._id] || [];
+
+          state.groupNewPosts[post.community._id] = [post._id, ...ids];
+          return;
+        }
 
         state.feed.ids.unshift(post._id);
         state.followingFeed.ids.unshift(post._id);

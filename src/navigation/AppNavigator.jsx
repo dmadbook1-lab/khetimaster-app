@@ -55,6 +55,8 @@ import CommunityPostsScreen from '../screens/community/CommunityPostsScreen';
 import PostViewerScreen from '../screens/community/PostViewerScreen';
 import CommunityFollowsScreen from '../screens/community/CommunityFollowsScreen';
 import CommunitySearchScreen from '../screens/community/CommunitySearchScreen';
+import CommunityGroupScreen from '../screens/community/CommunityGroupScreen';
+import CommunityGroupFormScreen from '../screens/community/CommunityGroupFormScreen';
 import { COMMUNITY_ROUTES } from '../constants/communityRoutes';
 import MandiHomeScreen from '../screens/mandi/MandiHomeScreen';
 import CropPricesScreen from '../screens/mandi/CropPricesScreen';
@@ -407,6 +409,14 @@ export default function AppNavigator() {
         <Stack.Screen
           name={COMMUNITY_ROUTES.SEARCH}
           component={CommunitySearchScreen}
+        />
+        <Stack.Screen
+          name={COMMUNITY_ROUTES.GROUP}
+          component={CommunityGroupScreen}
+        />
+        <Stack.Screen
+          name={COMMUNITY_ROUTES.GROUP_FORM}
+          component={CommunityGroupFormScreen}
         />
 
         {/* Route names: MandiHome, CommodityDetail (crop prices), MandiCompare */}

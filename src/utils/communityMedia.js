@@ -75,6 +75,19 @@ export const pickCommunityMedia = async ({
   return handlePickerResult(result);
 };
 
+// one image, or null if the picker was closed
+export const pickCommunityPhoto = async () => {
+  const result = await launchImageLibrary({
+    mediaType: 'photo',
+    selectionLimit: 1,
+    quality: 0.85,
+    maxWidth: 800,
+    maxHeight: 800,
+  });
+
+  return handlePickerResult(result)[0] || null;
+};
+
 // kind: 'photo' | 'video'
 export const captureCommunityMedia = async ({ kind = 'video' } = {}) => {
   const result = await launchCamera({

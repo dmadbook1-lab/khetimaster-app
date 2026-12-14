@@ -62,9 +62,9 @@ const SUGGESTED_TAGS = [
 ];
 
 /*
- * Share a feed post (1-10 photos / videos) or a reel (one video).
+ * Share a feed post (text and / or 1-10 photos / videos) or a reel (one video).
  *
- * params: type 'post' | 'reel'
+ * params: type 'post' | 'reel', communityId + communityName to post in a community
  */
 export default function CreatePostScreen({ navigation, route }) {
   const {t} = useTranslation();
@@ -82,6 +82,10 @@ export default function CreatePostScreen({ navigation, route }) {
   const [stage, setStage] = useState('');
 
   const busy = progress !== null;
+  const { communityId, communityName } = route.params || {};
+  // a post can be text only, a reel needs its video
+  const canShare =
+    assets.length > 0 || (type === 'post' && caption.trim().length > 0);
 
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: !busy });
@@ -161,7 +165,7 @@ export default function CreatePostScreen({ navigation, route }) {
   };
 
   const share = async () => {
-    if (!assets.length || busy) return;
+    if (!canShare || busy) return;
 
     setStage('Uploading');
     setProgress(0);
@@ -177,6 +181,7 @@ export default function CreatePostScreen({ navigation, route }) {
           caption: caption.trim(),
           location: location.trim(),
           media,
+          communityId,
         }),
       );
 
@@ -353,6 +358,12 @@ export default function CreatePostScreen({ navigation, route }) {
     );
   };
 
+  const media = !assets.length
+    ? renderPicker()
+    : type === 'reel'
+    ? renderReelPreview()
+    : renderPostPreview();
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
@@ -362,11 +373,12 @@ export default function CreatePostScreen({ navigation, route }) {
         <Pressable hitSlop={10} onPress={close} style={styles.headerButton}>
           <X size={rf(24)} color={COLORS.DARK} strokeWidth={2.3} />
         </Pressable>
-        <Text style={styles.headerTitle}>
-          {type === 'reel' ? t('createPost.newReel') : t('createPost.newPost')}
+        <Text numberOfLines={1} style={styles.headerTitle}>
+          {communityName ||
+            (type === 'reel' ? t('createPost.newReel') : t('createPost.newPost'))}
         </Text>
-        <Pressable hitSlop={10} onPress={share} disabled={!assets.length || busy}>
-          <Text style={[styles.shareText, (!assets.length || busy) && styles.shareDisabled]}>
+        <Pressable hitSlop={10} onPress={share} disabled={!canShare || busy}>
+          <Text style={[styles.shareText, (!canShare || busy) && styles.shareDisabled]}>
             {t('createPost.share')}
           </Text>
         </Pressable>
@@ -382,6 +394,9 @@ export default function CreatePostScreen({ navigation, route }) {
           showsVerticalScrollIndicator={false}
         >
           {/* TYPE SWITCH */}
+          {communityId ? (
+            <View style={styles.segmentSpacer} />
+          ) : (
           <View style={styles.segment}>
             {[
               { key: 'post', label: t('createPost.post'), Icon: Images },
@@ -407,13 +422,10 @@ export default function CreatePostScreen({ navigation, route }) {
               );
             })}
           </View>
+          )}
 
-          {/* MEDIA */}
-          {!assets.length
-            ? renderPicker()
-            : type === 'reel'
-            ? renderReelPreview()
-            : renderPostPreview()}
+          {/* a community update is usually text, so its box comes first */}
+          {communityId ? null : media}
 
           {/* CAPTION */}
           <View style={styles.captionRow}>
@@ -421,12 +433,17 @@ export default function CreatePostScreen({ navigation, route }) {
             <TextInput
               value={caption}
               onChangeText={value => setCaption(value.slice(0, MAX_CAPTION))}
-              placeholder={t('createPost.writeACaptionAddHashtags')}
+              placeholder={
+                communityId
+                  ? t('communities.shareSomething')
+                  : t('createPost.writeACaptionAddHashtags')
+              }
               placeholderTextColor={COLORS.MUTED}
               multiline
               style={styles.captionInput}
             />
           </View>
+          {communityId ? media : null}
           <Text style={styles.counter}>
             {caption.length}/{MAX_CAPTION}
           </Text>
@@ -526,6 +543,9 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingBottom: 40,
+  },
+  segmentSpacer: {
+    height: 14,
   },
   segment: {
     flexDirection: 'row',

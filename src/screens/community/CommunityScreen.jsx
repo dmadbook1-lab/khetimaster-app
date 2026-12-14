@@ -35,6 +35,7 @@ import Avatar from '../../components/community/social/Avatar';
 import FeedPostCard from '../../components/community/social/FeedPostCard';
 import OptionsSheet from '../../components/community/social/OptionsSheet';
 import usePostInteractions from '../../components/community/social/usePostInteractions';
+import GroupsTab from '../../components/community/groups/GroupsTab';
 import {
   CARD_GUTTER,
   CARD_RADIUS,
@@ -62,6 +63,9 @@ const LIST_BY_TAB = {
   Reels: 'reel',
 };
 
+// the Communities tab has no post list of its own
+const NO_LIST = { ids: [], page: 0, pages: 1, loading: false };
+
 export default function CommunityScreen({ navigation, route }) {
   const {t} = useTranslation();
   const dispatch = useDispatch();
@@ -79,13 +83,15 @@ export default function CommunityScreen({ navigation, route }) {
   const [activeId, setActiveId] = useState(null);
   const [createSheet, setCreateSheet] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [groupsRefresh, setGroupsRefresh] = useState(0);
 
   const toggleMute = useCallback(() => setMuted(value => !value), []);
 
   const { actions, sheets } = usePostInteractions(navigation);
 
   const listKey = LIST_BY_TAB[activeTab];
-  const list = lists[listKey];
+  const list = lists[listKey] || NO_LIST;
+  const isGroups = activeTab === 'Communities';
 
   /* ---------------- tabs ---------------- */
 
@@ -117,7 +123,7 @@ export default function CommunityScreen({ navigation, route }) {
   const listPage = list.page;
 
   useEffect(() => {
-    if (listPage === 0) {
+    if (listKey && listPage === 0) {
       dispatch(fetchCommunityList({ list: listKey, refresh: true }));
     }
   }, [dispatch, listKey, listPage]);
@@ -127,12 +133,19 @@ export default function CommunityScreen({ navigation, route }) {
   }, [dispatch]);
 
   const refresh = () => {
+    if (isGroups) {
+      setGroupsRefresh(value => value + 1);
+      return;
+    }
+
     dispatch(fetchCommunityList({ list: listKey, refresh: true }));
 
     if (activeTab === 'Community') dispatch(fetchReelCreators());
   };
 
-  const loadMore = () => dispatch(fetchCommunityList({ list: listKey }));
+  const loadMore = () => {
+    if (listKey) dispatch(fetchCommunityList({ list: listKey }));
+  };
 
   /* ---------------- viewability (autoplay) ---------------- */
 
@@ -347,6 +360,10 @@ export default function CommunityScreen({ navigation, route }) {
       );
     }
 
+    if (item === FEED_TOP_ROW && isGroups) {
+      return <GroupsTab navigation={navigation} refreshKey={groupsRefresh} />;
+    }
+
     if (item === FEED_TOP_ROW) {
       return (
         <>
@@ -370,7 +387,8 @@ export default function CommunityScreen({ navigation, route }) {
 
   const renderFeed = () => (
     <FlatList
-      key={listKey}
+      key={listKey || 'groups'}
+      keyboardShouldPersistTaps="handled"
       data={[TABS_ROW, FEED_TOP_ROW, ...list.ids]}
       keyExtractor={item => item}
       renderItem={renderRow}
@@ -414,9 +432,15 @@ export default function CommunityScreen({ navigation, route }) {
 
       <Pressable
         style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
-        onPress={() => setCreateSheet(true)}
+        onPress={() =>
+          isGroups
+            ? navigation.navigate(COMMUNITY_ROUTES.GROUP_FORM)
+            : setCreateSheet(true)
+        }
         accessibilityRole="button"
-        accessibilityLabel={t('community.share')}
+        accessibilityLabel={
+          isGroups ? t('communities.createCommunity') : t('community.share')
+        }
       >
         <Plus size={24} color="#FFFFFF" strokeWidth={2.6} />
       </Pressable>

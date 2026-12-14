@@ -295,6 +295,7 @@ export default function NurseryHomeScreen({ navigation }) {
         <View style={styles.ctaRow}>
           <HubCard
             theme="green"
+            image={require('../../assets/nursery/fruit-plants.jpg')}
             icon={BookUser}
             title={t('nurseryHome.buyPlants')}
             text={t('nurseryHome.browseAllPlants')}
@@ -306,6 +307,7 @@ export default function NurseryHomeScreen({ navigation }) {
 
           <HubCard
             theme="blue"
+            image={require('../../assets/nursery/grafted-saplings.jpg')}
             icon={Package}
             title={t('nurseryHome.myOrders')}
             text={t('nurseryHome.trackYourPlants')}
@@ -314,6 +316,7 @@ export default function NurseryHomeScreen({ navigation }) {
 
           <HubCard
             theme="teal"
+            image={require('../../assets/nursery/other.jpg')}
             icon={MapPin}
             title={t('nurseryHome.plantsNearYou')}
             text={
@@ -329,6 +332,7 @@ export default function NurseryHomeScreen({ navigation }) {
 
           <HubCard
             theme="amber"
+            image={require('../../assets/nursery/ornamental-plants.jpg')}
             icon={Store}
             title={
               isSeller ? t('nurseryHome.myNursery') : t('nurseryHome.sellPlants')

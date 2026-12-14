@@ -273,6 +273,7 @@ export default function LabourHomeScreen({ navigation }) {
         <View style={styles.ctaGrid}>
           <HubCard
             theme="green"
+            image={require('../../assets/hub/labour-book.jpg')}
             icon={BookUser}
             title={t('labourHome.bookLabour')}
             text={t('labourHome.browseAllWorkers')}
@@ -281,6 +282,7 @@ export default function LabourHomeScreen({ navigation }) {
 
           <HubCard
             theme="blue"
+            image={require('../../assets/hub/labour-bookings.jpg')}
             icon={CalendarCheck}
             title={t('labourHome.myBookings')}
             text={t('labourHome.workersYouHired')}
@@ -289,6 +291,7 @@ export default function LabourHomeScreen({ navigation }) {
 
           <HubCard
             theme="teal"
+            image={require('../../assets/labour/hero6.jpg')}
             icon={MapPin}
             title={t('labourHome.findNearbyLabour')}
             text={
@@ -301,6 +304,7 @@ export default function LabourHomeScreen({ navigation }) {
 
           <HubCard
             theme="amber"
+            image={require('../../assets/labour/success-hero.jpg')}
             icon={hasWorkerProfile ? Inbox : Users}
             title={
               hasWorkerProfile ? t('labourHome.workRequests') : t('labourHome.lookingForWork')

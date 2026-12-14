@@ -16,7 +16,6 @@ import {useDispatch, useSelector} from 'react-redux';
 import {useTranslation} from 'react-i18next';
 
 import {
-  MapPin,
   CloudSun,
   Users,
 } from 'lucide-react-native';
@@ -45,11 +44,8 @@ import {
   selectFarmFields,
 } from '../../redux/slices/farmFieldSlice';
 
-import {useLocation} from '../../context/LocationContext';
-
 const {width} = Dimensions.get('window');
 
-const GREEN = '#16883E';
 const DARK = '#111827';
 const MUTED = '#64748B';
 
@@ -147,27 +143,6 @@ export default function HomeScreen({navigation}) {
       return undefined;
     }, [dispatch, userId]),
   );
-
-  // ==================================================
-  // LOCATION
-  // ==================================================
-
-  const {
-    location: currentLocation,
-    loading: locationLoading,
-  } = useLocation();
-
-  const locationText = locationLoading
-    ? t('home.detecting_location')
-    : currentLocation?.district &&
-      currentLocation?.state
-    ? `${currentLocation.district}, ${currentLocation.state}`
-    : currentLocation?.city &&
-      currentLocation?.state
-    ? `${currentLocation.city}, ${currentLocation.state}`
-    : currentLocation?.state
-    ? currentLocation.state
-    : t('home.location_unavailable');
 
   // ==================================================
   // QUICK ACTIONS
@@ -290,39 +265,40 @@ export default function HomeScreen({navigation}) {
           {t(greeting)}, {userName}
         </Text>
 
-        {/* LOCATION */}
-
-        <View style={styles.locationRow}>
-          <MapPin
-            size={15}
-            color={GREEN}
-            strokeWidth={2.4}
-          />
-
-          <Text
-            style={styles.locationText}
-            numberOfLines={1}
-            ellipsizeMode="tail">
-            {locationText}
-          </Text>
-        </View>
-
         {/* WEATHER */}
 
         <WeatherCard />
 
-       
+        {/* PROMOTIONAL BANNERS */}
+
+        <HomeBannerCarousel navigation={navigation} />
+
+        {/* QUICK ACTIONS */}
+
+        <Text style={styles.quickTitle}>
+          {t('home.quick_actions')}
+        </Text>
+
+        <View style={styles.quickGrid}>
+          {quickActions.map(item => (
+            <QuickAction
+              key={item.image}
+              image={item.image}
+              title={item.title}
+              onPress={item.onPress}
+            />
+          ))}
+          {/* keeps a last row of two aligned to the left */}
+          {quickActions.length % 3 === 2 && (
+            <View style={styles.quickSpacer} />
+          )}
+        </View>
 
         {/* VOICE ASSISTANT */}
 
         <VoiceAssistantCard
           onPress={() => setVoiceAssistantVisible(true)}
         />
-          <HomeBannerCarousel navigation={navigation} />
-
-        {/* AI ADVISORY */}
-
-       
 
         {/* MY FARMS */}
 
@@ -362,31 +338,9 @@ export default function HomeScreen({navigation}) {
           </Text>
         )}
 
-        {/* PROMOTIONAL BANNERS */}
+        {/* AI ADVISORY */}
 
-       
-
-        {/* QUICK ACTIONS */}
-
-        <Text style={styles.quickTitle}>
-          {t('home.quick_actions')}
-        </Text>
-
-        <View style={styles.quickGrid}>
-          {quickActions.map(item => (
-            <QuickAction
-              key={item.image}
-              image={item.image}
-              title={item.title}
-              onPress={item.onPress}
-            />
-          ))}
-          {/* keeps a last row of two aligned to the left */}
-          {quickActions.length % 3 === 2 && (
-            <View style={styles.quickSpacer} />
-          )}
-        </View>
-         <AIAdvisoryCard />
+        <AIAdvisoryCard />
 
         {/* TODAY'S UPDATES */}
 
@@ -456,27 +410,13 @@ const styles = StyleSheet.create({
   },
 
   greeting: {
-    marginTop: 14,
-    fontSize: rf(24),
-    lineHeight: rf(30),
+    marginTop: 2,
+    marginBottom: 10,
+    fontSize: rf(19),
+    lineHeight: rf(26),
     color: DARK,
     fontWeight: '900',
-    letterSpacing: -0.45,
-  },
-
-  locationRow: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-  },
-
-  locationText: {
-    flex: 1,
-    fontSize: rf(13),
-    color: MUTED,
-    fontWeight: '800',
+    letterSpacing: -0.35,
   },
 
   farmsRow: {
@@ -494,8 +434,8 @@ const styles = StyleSheet.create({
   },
 
   quickTitle: {
-    marginTop: 36,
-    marginBottom: 20,
+    marginTop: 20,
+    marginBottom: 14,
     fontSize: rf(20),
     color: DARK,
     fontWeight: '900',
@@ -509,7 +449,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    rowGap: 20,
-    marginBottom: 18,
+    rowGap: 14,
+    marginBottom: 4,
   },
 });

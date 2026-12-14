@@ -225,7 +225,7 @@
     "qa_hire_machinery": "Hire Tractor /\nMachinery",
     "qa_agri_products": "Agri Products",
     "qa_mandi_prices": "Mandi\nPrices",
-    "qa_trade": "Traders",
+    "qa_trade": "KhetiMarket\n(BUY/SELL)",
     "qa_nursery": "Nursery",
     "qa_doctor": "Doctor/vet",
     "qa_community": "Community",
@@ -6866,5 +6866,33 @@
       "toolsSubtitle": "Make daily field work easier",
       "toolsButton": "View tools"
     }
+  },
+  "communities": {
+    "tab": "Communities",
+    "createCommunity": "Create community",
+    "editCommunity": "Edit community",
+    "deleteCommunity": "Delete community",
+    "deleteConfirm": "Delete this community and all its posts?",
+    "leaveCommunity": "Leave community",
+    "leaveConfirm": "Leave this community?",
+    "leave": "Leave",
+    "join": "Join",
+    "joinCommunity": "Join community",
+    "members": "Members: {{total}}",
+    "yourCommunities": "Your communities",
+    "discover": "Discover communities",
+    "searchCommunities": "Search communities",
+    "noneFound": "No communities found",
+    "couldntLoad": "Couldn't load communities",
+    "somethingWentWrong": "Something went wrong. Please try again.",
+    "couldNotSave": "Could not save",
+    "shareSomething": "Share an update, photo or video",
+    "noPostsYet": "No posts yet. Be the first to share something.",
+    "addPhoto": "Community photo",
+    "name": "Name",
+    "namePlaceholder": "e.g. Nashik Onion Growers",
+    "description": "Description",
+    "descriptionPlaceholder": "What is this community about?",
+    "saveChanges": "Save changes"
   }
 }

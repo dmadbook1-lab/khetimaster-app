@@ -45,7 +45,7 @@ export default function HomeHeader() {
 }
 const styles = StyleSheet.create({
   header: {
-    height: 72,
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

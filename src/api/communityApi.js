@@ -53,6 +53,67 @@ export const getSavedPostsApi = async (params = {}) => {
 
 /*
 |--------------------------------------------------------------------------
+| COMMUNITIES (groups)
+|--------------------------------------------------------------------------
+*/
+
+// {mine, discover}
+export const getCommunitiesApi = async q => {
+  const response = await apiClient.get(API_ENDPOINTS.COMMUNITY_GROUPS, {
+    params: cleanParams({ q }),
+  });
+
+  return response.data;
+};
+
+export const getCommunityApi = async id => {
+  const response = await apiClient.get(API_ENDPOINTS.COMMUNITY_GROUP(id));
+
+  return response.data;
+};
+
+// {name, description, avatar}
+export const createCommunityApi = async data => {
+  const response = await apiClient.post(API_ENDPOINTS.COMMUNITY_GROUPS, data);
+
+  return response.data;
+};
+
+export const updateCommunityApi = async (id, data) => {
+  const response = await apiClient.patch(
+    API_ENDPOINTS.COMMUNITY_GROUP(id),
+    data,
+  );
+
+  return response.data;
+};
+
+export const deleteCommunityApi = async id => {
+  const response = await apiClient.delete(API_ENDPOINTS.COMMUNITY_GROUP(id));
+
+  return response.data;
+};
+
+export const joinCommunityApi = async (id, join) => {
+  const url = API_ENDPOINTS.COMMUNITY_GROUP_JOIN(id);
+  const response = join
+    ? await apiClient.post(url)
+    : await apiClient.delete(url);
+
+  return response.data;
+};
+
+export const getCommunityPostsApi = async (id, page = 1) => {
+  const response = await apiClient.get(
+    API_ENDPOINTS.COMMUNITY_GROUP_POSTS(id),
+    { params: { page } },
+  );
+
+  return response.data;
+};
+
+/*
+|--------------------------------------------------------------------------
 | POSTS
 |--------------------------------------------------------------------------
 |

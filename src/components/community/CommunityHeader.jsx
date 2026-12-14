@@ -19,6 +19,9 @@ export const COMMUNITY_TABS = [
   { id: 'Community', get label() {
     return i18n.t('communityHeader.discover');
   } },
+  { id: 'Communities', get label() {
+    return i18n.t('communities.tab');
+  } },
   { id: 'Following', get label() {
     return i18n.t('communityHeader.myCircle');
   } },
@@ -108,6 +111,7 @@ export function CommunitySectionTabs({ activeTab, onTabChange }) {
           >
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
               style={[styles.tabText, active && styles.tabTextActive]}
             >
               {label}
@@ -159,11 +163,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: CARD_GUTTER,
     paddingVertical: 12,
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     backgroundColor: FIELD.SOIL,
   },
   tab: {
     flex: 1,
+    paddingHorizontal: 4,
     height: 38,
     borderRadius: 19,
     alignItems: 'center',

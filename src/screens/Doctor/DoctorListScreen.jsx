@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   RefreshControl,
   StyleSheet,
   Text,
@@ -10,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, Stethoscope, X } from 'lucide-react-native';
+import { Check, Search, Stethoscope, X } from 'lucide-react-native';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { useLocation } from '../../context/LocationContext';
@@ -21,7 +22,11 @@ import {
   CareEmpty,
   CareLoading,
 } from '../../components/doctor/CareBits';
-import { CARE as C, CARE_SHADOW } from '../../components/doctor/careTheme';
+import {
+  CARE as C,
+  CARE_SHADOW,
+  DOCTOR_BANNER,
+} from '../../components/doctor/careTheme';
 import DoctorCard from '../../components/doctor/DoctorCard';
 import useDoctorMeta from '../../components/doctor/useDoctorMeta';
 import { DOCTOR_ROUTES } from '../../constants/doctorRoutes';
@@ -30,13 +35,13 @@ import {useTranslation} from 'react-i18next';
 import i18n from 'i18next';
 
 const TYPES = [
-  { key: '', get label() {
+  { key: '', image: require('../../assets/doctor/type-all.jpg'), get label() {
     return i18n.t('doctorList.allDoctors');
   } },
-  { key: 'veterinarian', get label() {
+  { key: 'veterinarian', image: require('../../assets/doctor/type-vet.jpg'), get label() {
     return i18n.t('doctorList.vets');
   } },
-  { key: 'agriculturalDoctor', get label() {
+  { key: 'agriculturalDoctor', image: require('../../assets/doctor/type-crop.jpg'), get label() {
     return i18n.t('doctorList.cropDoctors');
   } },
 ];
@@ -58,7 +63,7 @@ const SORTS = [
 
 const HERO = {
   '': {
-    gradient: 'care',
+    banner: DOCTOR_BANNER,
     get title() {
     return i18n.t('doctorList.findADoctor');
   },
@@ -67,7 +72,7 @@ const HERO = {
   },
   },
   veterinarian: {
-    gradient: 'vet',
+    banner: require('../../assets/doctor/hero-vet.jpg'),
     get title() {
     return i18n.t('doctorList.veterinarians');
   },
@@ -76,7 +81,7 @@ const HERO = {
   },
   },
   agriculturalDoctor: {
-    gradient: 'crop',
+    banner: require('../../assets/doctor/hero-crop.jpg'),
     get title() {
     return i18n.t('doctorList.cropDoctors');
   },
@@ -205,7 +210,7 @@ export default function DoctorListScreen({ navigation, route }) {
   const header = (
     <View style={styles.header}>
       <CareHero
-        gradient={hero.gradient}
+        banner={hero.banner}
         eyebrow={
           listLoading ? t('doctorList.searching') : t('doctorList.doctorsFound', {total: pagination.total})
         }
@@ -232,25 +237,45 @@ export default function DoctorListScreen({ navigation, route }) {
             </TouchableOpacity>
           )}
         </View>
-        <View style={styles.segment}>
+        <View style={styles.types}>
           {TYPES.map(type => {
             const selected = type.key === doctorType;
 
             return (
               <TouchableOpacity
                 key={type.key || 'all'}
-                activeOpacity={0.85}
+                activeOpacity={0.88}
                 onPress={() => changeType(type.key)}
-                style={[styles.segmentItem, selected && styles.segmentSelected]}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={[styles.typeCard, selected && styles.typeCardSelected]}
               >
-                <Text
+                <Image
+                  source={type.image}
+                  style={styles.typeImage}
+                  resizeMode="cover"
+                />
+                {selected && (
+                  <View style={styles.typeCheck}>
+                    <Check size={12} color={C.white} strokeWidth={3.5} />
+                  </View>
+                )}
+                <View
                   style={[
-                    styles.segmentText,
-                    selected && styles.segmentTextSelected,
+                    styles.typeLabelBox,
+                    selected && styles.typeLabelBoxSelected,
                   ]}
                 >
-                  {type.label}
-                </Text>
+                  <Text
+                    style={[
+                      styles.typeLabel,
+                      selected && styles.typeLabelSelected,
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {type.label}
+                  </Text>
+                </View>
               </TouchableOpacity>
             );
           })}
@@ -407,22 +432,51 @@ const styles = StyleSheet.create({
   },
 
   filters: { paddingHorizontal: 16, marginTop: 16 },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: '#E4EEED',
-    borderRadius: 24,
-    padding: 4,
-  },
-  segmentItem: {
+  types: { flexDirection: 'row', gap: 10 },
+  typeCard: {
     flex: 1,
-    height: 38,
-    borderRadius: 20,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: C.white,
+    backgroundColor: C.white,
+    ...CARE_SHADOW,
+  },
+  typeCardSelected: { borderColor: C.teal },
+  typeImage: {
+    width: '100%',
+    height: 86,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+  },
+  typeCheck: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: C.teal,
+    borderWidth: 2,
+    borderColor: C.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentSelected: { backgroundColor: C.white },
-  segmentText: { fontSize: 12.5, fontWeight: '800', color: C.muted },
-  segmentTextSelected: { color: C.tealDark, fontWeight: '900' },
+  typeLabelBox: {
+    minHeight: 38,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
+  },
+  typeLabelBoxSelected: { backgroundColor: C.teal },
+  typeLabel: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: C.ink,
+    textAlign: 'center',
+  },
+  typeLabelSelected: { color: C.white },
   chipRow: { marginTop: 12 },
   toggleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   toggle: {

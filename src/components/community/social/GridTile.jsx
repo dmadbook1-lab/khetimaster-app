@@ -28,8 +28,12 @@ export default function GridTile({
     >
       {cover ? (
         <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} />
-      ) : (
+      ) : post.media?.length ? (
         <View style={[StyleSheet.absoluteFill, styles.placeholder]} />
+      ) : (
+        <Text numberOfLines={5} style={styles.textOnly}>
+          {post.caption}
+        </Text>
       )}
 
       <View style={styles.badge}>
@@ -62,6 +66,12 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     backgroundColor: '#1F2937',
+  },
+  textOnly: {
+    padding: 8,
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#1F2937',
   },
   badge: {
     position: 'absolute',

@@ -56,6 +56,12 @@ export default function usePostInteractions(navigation, { onDeleted } = {}) {
     [navigation],
   );
 
+  const openCommunity = useCallback(
+    communityId =>
+      navigation.push(COMMUNITY_ROUTES.GROUP, { communityId }),
+    [navigation],
+  );
+
   const openHashtag = useCallback(
     tag => navigation.push(COMMUNITY_ROUTES.SEARCH, { query: `#${tag}` }),
     [navigation],
@@ -135,7 +141,8 @@ export default function usePostInteractions(navigation, { onDeleted } = {}) {
           Icon: Bookmark,
           onPress: () => save(optionsFor),
         },
-        ...(optionsFor.isMine
+        // authors, and owners of the community it was posted in
+        ...(optionsFor.isMine || optionsFor.community?.canModerate
           ? [
               {
                 key: 'delete',
@@ -176,6 +183,7 @@ export default function usePostInteractions(navigation, { onDeleted } = {}) {
   const actions = useMemo(
     () => ({
       openProfile,
+      openCommunity,
       openHashtag,
       like,
       save,
@@ -187,6 +195,7 @@ export default function usePostInteractions(navigation, { onDeleted } = {}) {
     }),
     [
       openProfile,
+      openCommunity,
       openHashtag,
       like,
       save,

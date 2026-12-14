@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import React from 'react';
 import {
   Dimensions,
-  ImageBackground,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -16,8 +15,6 @@ import {
   LocateFixed,
   MapPin,
   RefreshCw,
-  SprayCan,
-  Sun,
   Wind,
 } from 'lucide-react-native';
 import {useNavigation} from '@react-navigation/native';
@@ -26,14 +23,7 @@ import useLocalWeather from '../weather/useLocalWeather';
 import AnimatedWeatherArt from '../weather/AnimatedWeatherArt';
 import {artKindFor} from '../weather/WeatherArt';
 import {Skeleton} from '../weather/WeatherParts';
-import { formatDate } from '../../utils/dateFormat';
-import {
-  conditionsLabel,
-  formatTemp,
-  round,
-  sprayAdvice,
-  windDirection,
-} from '../../utils/weatherFormat';
+import {conditionsLabel, round} from '../../utils/weatherFormat';
 
 const {width} = Dimensions.get('window');
 
@@ -43,23 +33,32 @@ const rf = size => {
 };
 
 const DARK = '#0F172A';
-const TEXT = '#334155';
 const MUTED = '#64748B';
 const GREEN = '#15803D';
+const LINE = '#DDEBE2';
 
+// strip colours follow the sky; all dark enough for white text
+const FAIR = ['#0B5D2E', '#15803D', '#0F8A7A'];
+const DULL = ['#1E3A4C', '#2F5D73', '#3F7C8C'];
+const NIGHT = ['#111C3A', '#1E2F5C', '#2C4A74'];
 
-const TIP_TONE = {
-  good: {color: '#15803D', bg: '#DCFCE7'},
-  caution: {color: '#B45309', bg: '#FEF3C7'},
-  avoid: {color: '#B91C1C', bg: '#FEE2E2'},
+const SKY = {
+  sun: FAIR,
+  sunCloud: FAIR,
+  wind: FAIR,
+  moon: NIGHT,
+  moonCloud: NIGHT,
+  cloud: DULL,
+  rain: DULL,
+  storm: DULL,
+  snow: DULL,
+  fog: DULL,
 };
 
-const todayText = () => formatDate(new Date(), {weekday: 'short'});
-
 /*
- * Today's weather on the landscape card: animated illustration,
- * temperature, a farm tip and a frosted row of key numbers over the
- * hills. Tapping opens the Weather screen.
+ * Today's weather as a slim coloured strap: illustration, temperature,
+ * conditions and place on top, rain, humidity and wind underneath.
+ * Tapping opens the Weather screen.
  */
 export default function WeatherCard() {
   const { t } = useTranslation();
@@ -78,19 +77,12 @@ export default function WeatherCard() {
       (!locationMissing && (status === 'loading' || status === 'idle')))
   ) {
     return (
-      <View style={[styles.wrap, styles.plain]}>
-        <View style={styles.skelTop}>
-          <Skeleton style={styles.skelPill} />
-          <Skeleton style={styles.skelDot} />
+      <View style={styles.strip}>
+        <Skeleton style={styles.skelArt} />
+        <View style={styles.flex}>
+          <Skeleton style={styles.skelLine} />
+          <Skeleton style={styles.skelLineShort} />
         </View>
-        <View style={styles.skelMiddle}>
-          <Skeleton style={styles.skelArt} />
-          <View style={styles.flex}>
-            <Skeleton style={styles.skelTemp} />
-            <Skeleton style={styles.skelLine} />
-          </View>
-        </View>
-        <Skeleton style={styles.skelBar} />
       </View>
     );
   }
@@ -102,12 +94,12 @@ export default function WeatherCard() {
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={refresh}
-        style={[styles.wrap, styles.plain, styles.messageCard]}>
+        style={styles.strip}>
         <View style={styles.messageIcon}>
           {locationMissing ? (
-            <LocateFixed size={22} color={GREEN} />
+            <LocateFixed size={20} color={GREEN} />
           ) : (
-            <RefreshCw size={20} color={GREEN} />
+            <RefreshCw size={18} color={GREEN} />
           )}
         </View>
         <View style={styles.flex}>
@@ -128,291 +120,211 @@ export default function WeatherCard() {
 
   /* WEATHER */
 
-  const tip = sprayAdvice(today);
-  const tone = TIP_TONE[tip.tone] || TIP_TONE.good;
-
-  const stats = [
+  const details = [
+    {
+      Icon: CloudRain,
+      color: '#BAE6FD',
+      label: t('weather.rain'),
+      value: `${round(today?.precipprob) ?? 0}%`,
+    },
     {
       Icon: Droplets,
-      color: '#2563EB',
-      value: `${round(current.humidity) ?? '--'}%`,
+      color: '#A7F3D0',
       label: t('weather.humidity'),
+      value: `${round(current.humidity) ?? '--'}%`,
     },
     {
       Icon: Wind,
-      color: '#0EA5E9',
+      color: '#FDE68A',
+      label: t('weather.wind'),
       value: t('units.kmh_value', {n: round(current.windspeed) ?? '--'}),
-      label: windDirection(current.winddir) || t('weather.wind'),
-    },
-    {
-      Icon: CloudRain,
-      color: '#0891B2',
-      value: `${round(today?.precipprob) ?? 0}%`,
-      label: t('weather.rain'),
-    },
-    {
-      Icon: Sun,
-      color: '#F59E0B',
-      value: String(round(current.uvindex) ?? 0),
-      label: t('weather.uv'),
     },
   ];
 
+  const kind = artKindFor(current.icon, current.conditions);
+
   return (
     <TouchableOpacity
-      activeOpacity={0.93}
+      activeOpacity={0.9}
       onPress={() => navigation.navigate('Weather')}
-      style={styles.wrap}
+      style={styles.shadow}
       accessibilityRole="button"
-      accessibilityLabel={t('weather.open_weather')}>
-      <ImageBackground
-        source={require('../../assets/weather/hero.png')}
-        style={styles.card}
-        imageStyle={styles.image}
-        resizeMode="cover">
-        {/* white over the sky so the text reads; hills stay visible */}
-        <LinearGradient
-          colors={[
-            'rgba(255,255,255,0.97)',
-            'rgba(255,255,255,0.88)',
-            'rgba(255,255,255,0.35)',
-            'rgba(255,255,255,0)',
-          ]}
-          locations={[0, 0.45, 0.75, 1]}
-          start={{x: 0, y: 0.5}}
-          end={{x: 1, y: 0.5}}
-          style={StyleSheet.absoluteFill}
-        />
+      accessibilityLabel={[
+        t('weather.open_weather'),
+        `${round(current.temp) ?? '--'}°C`,
+        conditionsLabel(current.conditions),
+        place,
+        ...details.map(item => `${item.label} ${item.value}`),
+      ].join(', ')}>
+      <LinearGradient
+        colors={SKY[kind] || FAIR}
+        start={{x: 0, y: 0}}
+        end={{x: 1, y: 1}}
+        style={styles.card}>
+        {/* soft rings for depth */}
+        <View style={styles.ringLarge} />
+        <View style={styles.ringSmall} />
 
-        {/* TOP */}
-        <View style={styles.topRow}>
-          <View style={styles.placeRow}>
-            <View style={styles.liveDot} />
-            <MapPin size={12} color={GREEN} />
-            <Text style={styles.place} numberOfLines={1}>
-              {place}
-            </Text>
-            <Text style={styles.date}>· {todayText()}</Text>
-          </View>
-          <View style={styles.open}>
-            <ChevronRight size={16} color={GREEN} strokeWidth={2.6} />
-          </View>
-        </View>
-
-        {/* NOW */}
         <View style={styles.nowRow}>
           <View style={styles.artBubble}>
-            <AnimatedWeatherArt
-              kind={artKindFor(current.icon, current.conditions)}
-              size={60}
-            />
+            <AnimatedWeatherArt kind={kind} size={42} />
           </View>
+          <Text style={styles.temp}>{round(current.temp) ?? '--'}°</Text>
           <View style={styles.flex}>
-            <View style={styles.tempRow}>
-              <Text style={styles.temp}>{round(current.temp) ?? '--'}</Text>
-              <Text style={styles.tempUnit}>°C</Text>
-              <View style={styles.tempSide}>
-                <Text style={styles.condition} numberOfLines={1}>
-                  {conditionsLabel(current.conditions)}
-                </Text>
-                <Text style={styles.highLow} numberOfLines={1}>
-                  {t('weather.high_low', {
-                    high: formatTemp(today?.tempmax),
-                    low: formatTemp(today?.tempmin),
-                  })}
-                </Text>
-              </View>
-            </View>
-            <View style={[styles.tip, {backgroundColor: tone.bg}]}>
-              <SprayCan size={12} color={tone.color} />
-              <Text
-                style={[styles.tipText, {color: tone.color}]}
-                numberOfLines={1}>
-                {tip.title}
+            <Text style={styles.condition} numberOfLines={1}>
+              {conditionsLabel(current.conditions)}
+            </Text>
+            <View style={styles.placeRow}>
+              <MapPin size={11} color="#D1FAE5" strokeWidth={2.6} />
+              <Text style={styles.place} numberOfLines={1}>
+                {place}
               </Text>
             </View>
           </View>
+          <View style={styles.open}>
+            <ChevronRight size={16} color="#FFFFFF" strokeWidth={2.8} />
+          </View>
         </View>
 
-        {/* STATS over the hills */}
-        <View style={styles.stats}>
-          {stats.map(({Icon, color, value, label}, index) => (
+        <View style={styles.details}>
+          {details.map(({Icon, color, label, value}, index) => (
             <React.Fragment key={label}>
               {index > 0 && <View style={styles.divider} />}
-              <View style={styles.stat}>
-                <View style={[styles.statIcon, {backgroundColor: `${color}1A`}]}>
-                  <Icon size={13} color={color} strokeWidth={2.5} />
-                </View>
-                <View style={styles.flex}>
-                  <Text style={styles.statValue} numberOfLines={1}>
-                    {value}
-                  </Text>
-                  <Text style={styles.statLabel} numberOfLines={1}>
-                    {label}
-                  </Text>
-                </View>
+              <View style={styles.detail}>
+                <Icon size={13} color={color} strokeWidth={2.5} />
+                <Text
+                  style={styles.detailValue}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}>
+                  {value}
+                  <Text style={styles.detailLabel}> {label}</Text>
+                </Text>
               </View>
             </React.Fragment>
           ))}
         </View>
-      </ImageBackground>
+      </LinearGradient>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   flex: {flex: 1},
-  wrap: {
-    marginTop: 22,
-    borderRadius: 24,
+  strip: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 16,
+    borderWidth: 1.2,
+    borderColor: LINE,
     backgroundColor: '#FFFFFF',
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.1,
-    shadowRadius: 18,
-    shadowOffset: {width: 0, height: 8},
-    elevation: 6,
+  },
+  shadow: {
+    borderRadius: 20,
+    backgroundColor: '#15803D',
+    shadowColor: '#0B3D22',
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: {width: 0, height: 6},
+    elevation: 5,
   },
   card: {
-    borderRadius: 24,
+    borderRadius: 20,
     overflow: 'hidden',
-    padding: 14,
-    backgroundColor: '#E6F2FA',
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 9,
   },
-  image: {borderRadius: 24},
-
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
+  ringLarge: {
+    position: 'absolute',
+    top: -62,
+    right: -34,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  placeRow: {flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5},
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#22C55E',
-    marginRight: 2,
+  ringSmall: {
+    position: 'absolute',
+    top: -30,
+    right: 56,
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
-  place: {flexShrink: 1, fontSize: rf(12.5), fontWeight: '900', color: DARK},
-  date: {fontSize: rf(11.5), fontWeight: '700', color: MUTED},
-  open: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  nowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 10,
-  },
+  nowRow: {flexDirection: 'row', alignItems: 'center', gap: 10},
   artBubble: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
-    backgroundColor: 'rgba(255,255,255,0.95)',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(255,255,255,0.94)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0284C7',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: {width: 0, height: 4},
-    elevation: 3,
   },
-  tempRow: {flexDirection: 'row', alignItems: 'center'},
   temp: {
-    fontSize: rf(42),
-    lineHeight: rf(48),
+    fontSize: rf(34),
     fontWeight: '900',
-    color: DARK,
-    letterSpacing: -2,
+    color: '#FFFFFF',
+    letterSpacing: -1.2,
   },
-  tempUnit: {
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    fontSize: rf(15),
-    fontWeight: '800',
-    color: TEXT,
+  condition: {fontSize: rf(14), fontWeight: '900', color: '#FFFFFF'},
+  placeRow: {flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3},
+  place: {flexShrink: 1, fontSize: rf(11.5), fontWeight: '700', color: '#D1FAE5'},
+  open: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  tempSide: {flex: 1, marginLeft: 10},
-  condition: {fontSize: rf(14), fontWeight: '900', color: DARK},
-  highLow: {fontSize: rf(11.5), fontWeight: '700', color: MUTED, marginTop: 1},
-  tip: {
-    alignSelf: 'flex-start',
+  details: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginTop: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 10,
-    maxWidth: '100%',
+    marginTop: 9,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
-  tipText: {fontSize: rf(11), fontWeight: '800', flexShrink: 1},
-
-  stats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 12,
-    paddingVertical: 9,
-    paddingHorizontal: 6,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.88)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.95)',
-  },
-  stat: {
+  detail: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 3,
-  },
-  statIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 4,
   },
-  statValue: {fontSize: rf(11.5), fontWeight: '900', color: DARK},
-  statLabel: {fontSize: rf(9), fontWeight: '700', color: MUTED},
-  divider: {width: 1, height: 26, backgroundColor: '#E2E8F0'},
-
-  plain: {padding: 14, backgroundColor: '#FFFFFF'},
-  skelTop: {flexDirection: 'row', justifyContent: 'space-between'},
-  skelPill: {width: 150, height: 14, borderRadius: 7},
-  skelDot: {width: 30, height: 30, borderRadius: 15},
-  skelMiddle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 12,
+  divider: {width: 1, height: 16, backgroundColor: 'rgba(255,255,255,0.25)'},
+  detailValue: {
+    flexShrink: 1,
+    fontSize: rf(11.5),
+    fontWeight: '900',
+    color: '#FFFFFF',
   },
-  skelArt: {width: 74, height: 74, borderRadius: 37},
-  skelTemp: {width: 130, height: 40, borderRadius: 12},
-  skelLine: {width: '60%', height: 14, borderRadius: 7, marginTop: 8},
-  skelBar: {height: 48, borderRadius: 18, marginTop: 14},
+  detailLabel: {fontWeight: '600', color: 'rgba(255,255,255,0.78)'},
 
-  messageCard: {flexDirection: 'row', alignItems: 'center', gap: 12},
+  skelArt: {width: 40, height: 40, borderRadius: 20},
+  skelLine: {width: '70%', height: 12, borderRadius: 6},
+  skelLineShort: {width: '45%', height: 10, borderRadius: 5, marginTop: 8},
+
   messageIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  messageTitle: {fontSize: rf(14.5), color: '#111827', fontWeight: '900'},
+  messageTitle: {fontSize: rf(13.5), color: DARK, fontWeight: '900'},
   messageText: {
     marginTop: 2,
-    fontSize: rf(12),
-    color: '#475569',
+    fontSize: rf(11.5),
+    color: MUTED,
     fontWeight: '600',
   },
 });

@@ -275,6 +275,16 @@ const API_ENDPOINTS = {
 
   COMMUNITY_SAVED: '/api/community/saved',
 
+  // communities (groups)
+  COMMUNITY_GROUPS: '/api/community/groups',
+
+  COMMUNITY_GROUP: id => `/api/community/groups/${id}`,
+
+  // POST joins, DELETE leaves
+  COMMUNITY_GROUP_JOIN: id => `/api/community/groups/${id}/join`,
+
+  COMMUNITY_GROUP_POSTS: id => `/api/community/groups/${id}/posts`,
+
   COMMUNITY_POSTS: '/api/community/posts',
 
   // GET, PATCH, DELETE

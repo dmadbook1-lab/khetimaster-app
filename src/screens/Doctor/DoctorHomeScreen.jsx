@@ -223,6 +223,8 @@ export default function DoctorHomeScreen({ navigation }) {
         <View style={styles.ctaGrid}>
           <HubCard
             theme="green"
+            image={require('../../assets/hub/doctor-book.jpg')}
+            variant="panel"
             icon={BookUser}
             title={t('doctorHome.bookDoctor')}
             text={t('doctorHome.browseAllDoctors')}
@@ -231,6 +233,8 @@ export default function DoctorHomeScreen({ navigation }) {
 
           <HubCard
             theme="blue"
+            image={require('../../assets/hub/doctor-consultations.jpg')}
+            variant="panel"
             icon={CalendarCheck}
             title={t('doctorHome.myConsultations')}
             text={t('doctorHome.yourBookings')}
@@ -238,7 +242,9 @@ export default function DoctorHomeScreen({ navigation }) {
           />
 
           <HubCard
-            theme="teal"
+            theme="rose"
+            image={require('../../assets/hub/doctor-nearby.jpg')}
+            variant="panel"
             icon={MapPin}
             title={t('doctorHome.doctorsNearYou')}
             text={
@@ -251,6 +257,8 @@ export default function DoctorHomeScreen({ navigation }) {
 
           <HubCard
             theme="amber"
+            image={require('../../assets/hub/doctor-join.jpg')}
+            variant="panel"
             icon={Stethoscope}
             title={
               isDoctor ? t('doctorHome.doctorDashboard') : t('doctorHome.areYouADoctor')

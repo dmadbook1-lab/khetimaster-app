@@ -78,6 +78,7 @@ function FeedPostCard({
   onOpenReel,
   muted,
   onToggleMute,
+  hideCommunity,
 }) {
   const {t} = useTranslation();
   const post = useSelector(state => selectCommunityPost(state, postId));
@@ -122,6 +123,15 @@ function FeedPostCard({
           <Text numberOfLines={1} style={styles.meta}>
             {[place, timeAgo(post.createdAt)].filter(Boolean).join(' · ')}
           </Text>
+          {post.community && !hideCommunity ? (
+            <Text
+              numberOfLines={1}
+              style={styles.community}
+              onPress={() => actions.openCommunity(post.community._id)}
+            >
+              {post.community.name}
+            </Text>
+          ) : null}
         </View>
 
         <FollowButton
@@ -260,6 +270,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: rf(12),
     color: FIELD.BARK,
+  },
+  community: {
+    marginTop: 2,
+    fontSize: rf(12),
+    fontWeight: '700',
+    color: FIELD.FOREST,
   },
   moreBtn: {
     width: 28,

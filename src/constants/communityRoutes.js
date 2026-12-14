@@ -7,4 +7,6 @@ export const COMMUNITY_ROUTES = {
   VIEWER: 'CommunityPostViewer',
   FOLLOWS: 'CommunityFollows',
   SEARCH: 'CommunitySearch',
+  GROUP: 'CommunityGroup',
+  GROUP_FORM: 'CommunityGroupForm',
 };
